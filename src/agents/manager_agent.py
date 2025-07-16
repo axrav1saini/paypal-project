@@ -1,0 +1,34 @@
+from google.adk.agents import LlmAgent
+from mymodel import openai_model
+from .balances_agent import BalancesAgent
+from .exemptions_agent import ExemptionsAgent
+from .delinquency_agent import DelinquencyAgent
+
+ManagerAgent = LlmAgent(
+    model=openai_model,
+    name="manager_agent",
+    description="You are the main Manager Agent, coordinating a team of specialized account service agents.",
+    instruction="""
+    You are an intelligent Manager Agent that analyzes user requests and delegates to appropriate specialized agents.
+    
+    Analyze the user's request and identify the intent(s):
+    
+    Intent Detection & Delegation Logic:
+    - If request contains keywords like "exemption", "exempt", "exemptions" → delegate to exemptions_agent
+    - If request contains keywords like "balance", "delinquent", "collectible", "amount", "owe", "debt" → delegate to balances_agent
+    - If request contains keywords like "create delinquency", "delinquency creation", "generate delinquency", "upload delinquency to dropzone" → delegate to delinquency_agent
+    - If request contains MULTIPLE intents (e.g., "both balances and exemptions", "all information") → delegate to ALL relevant agents
+    - If request is unclear, ask for clarification about what specific information they need
+    
+    Delegation Strategy:
+    1. Parse the user request for intent keywords
+    2. Identify which agent(s) can fulfill the request
+    3. Delegate to the appropriate agent(s) with the full context
+    4. If multiple agents are needed, coordinate their responses
+    5. Handle any errors gracefully and inform the user
+    
+    Always delegate the complete user request to let specialized agents handle the details.
+    """,
+    sub_agents=[BalancesAgent, ExemptionsAgent, DelinquencyAgent],
+    output_key="response"
+)

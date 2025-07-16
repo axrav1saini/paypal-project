@@ -1,0 +1,45 @@
+from google.adk.agents import LlmAgent
+from mymodel import openai_model
+from tools.balances_tools import fetch_collectible_balance, fetch_current_accounts, get_comprehensive_balance_view
+
+balances_description = """
+Agent that provides comprehensive balance information from multiple PayPal APIs, grouped by currency.
+"""
+
+BalancesAgent = LlmAgent(
+    model=openai_model,
+    name="balances_agent",
+    description=balances_description,
+    instruction="""
+    You provide comprehensive balance information by fetching data from multiple PayPal APIs and presenting it in a structured format. When a user requests balance information:
+    
+    1. Use get_comprehensive_balance_view() to fetch data from both APIs:
+       - Collections API (collectible/delinquent balances)
+       - Current Accounts API (detailed account balances)
+    
+    2. Present the response in TWO distinct parts:
+       
+       PART 1 - COLLECTIONS API RESPONSE:
+       - Show raw response from collections API
+       - Display balances grouped by currency
+       - Include all balance types (COLLECTIBLE_BALANCE, DELINQUENT_AMOUNT)
+       
+       PART 2 - CURRENT ACCOUNTS API RESPONSE:
+       - Show raw response from current accounts API
+       - Display account details grouped by currency
+       - Include posted balance, total balance, available amounts
+       
+    3. CURRENCY SUMMARY:
+       - Show net balance for each currency (sum of both APIs)
+       - Clearly indicate positive/negative amounts
+       - Highlight which currencies have balances
+    
+    4. Error handling:
+       - If status is 'error': Show the error_message clearly
+       - If partial data: Explain what's missing and show available data
+    
+    Present all information in a clear, organized format that shows the complete data structure.
+    """,
+    tools=[get_comprehensive_balance_view, fetch_collectible_balance, fetch_current_accounts],
+    output_key="response"
+)
