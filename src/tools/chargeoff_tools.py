@@ -19,7 +19,7 @@ def remove_chargeoff_tags(account_number: str) -> dict:
     
     try:
         # Define the API URL - replace with actual endpoint from your curl
-        api_url = "https://your-chargeoff-api-endpoint.com/v1/chargeoff"  # Replace with actual URL
+        api_url = "https://msmaster.qa.paypal.com:22907/v2/customer/accounts/{account_number}"  
 
         print(f"Making remove chargeoff tags PATCH request to: {api_url}")
 
