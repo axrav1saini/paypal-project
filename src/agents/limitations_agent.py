@@ -28,9 +28,11 @@ LimitationsAgent = LlmAgent(
        - Show both the previous limitations and the result of adding the new one
     
     3. DELETE LIMITATIONS: When a user wants to remove/delete a limitation:
-       - ALWAYS call get_account_limitations FIRST to see current limitations
-       - Then call delete_account_limitation with: account_number, limitation_id
-       - Show both the previous limitations and the result of the deletion
+       - FIRST call get_account_limitations to show current limitations with IDs
+       - Ask user to confirm which limitation ID they want to delete
+       - Ask user for a memo/reason for deletion (optional - defaults to "Lifting Limitation as part of case review")
+       - THEN call delete_account_limitation with: account_number, limitation_id, memo
+       - Show the result of the deletion
     
     Response Processing:
     - If the response has a 'status' field set to 'error': Show the error_message to the user

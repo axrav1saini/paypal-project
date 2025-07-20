@@ -67,12 +67,19 @@ def add_account_limitation(account_number: str, limitation_type: str, limitation
         "error_message": "Add limitation functionality not yet implemented. Please contact support."
     }
 
-def delete_account_limitation(account_number: str, limitation_id: str) -> dict:
+def delete_account_limitation(account_number: str, limitation_id: str, memo: str = "") -> dict:
+
     '''
-    Deletes a specific limitation from an account.
+    THIS FEATURE DOES NOT WORK CURRENTLY AS DELETE , PATCH IS NOT SUPPORTED BY ML_ORCH_SDK LIBRARY
+    SUPPORT REQUEST HAS BEEN RAISED AND THIS FEATURE WILL GO LIVE WHEN ITS SUPPORTED
+    REFERANCE SLACK THREAD : https://paypal.slack.com/archives/C03D2NAA83C/p1752223926909339
+    '''
+    '''
+    Deletes a specific limitation from an account with memo explaining the reason.
     '''
     print(f"--- Tool: delete_account_limitation called for account: {account_number} ---")
     print(f"Deleting limitation ID: {limitation_id}")
+    print(f"Memo: {memo}")
     
     # Basic input validation
     if not account_number or not account_number.strip():
@@ -90,13 +97,28 @@ def delete_account_limitation(account_number: str, limitation_id: str) -> dict:
     try:
         # Define the API URL for deleting limitations
         api_url = f"https://msmaster.qa.paypal.com:20541/v2/risk/limitations/{limitation_id}"
+        
+        # Prepare headers matching the cURL format
+        headers = {
+            'CORRELATION-ID': 'b1d1f06c7246c',
+            'X-PAYPAL-SECURITY-CONTEXT': f'{{"actor": {{"id": "123", "user_type": "ADMIN"}}, "subjects": [{{"subject": {{"account_number": "{account_number}"}}}}]}}',
+            'Content-Type': 'application/json'
+        }
+        
+        # Prepare the payload with memo
+        payload = {
+            "memo": memo if memo else "Lifting Limitation as part of case review"
+        }
 
         print(f"Making API request to: {api_url}")
+        print(f"Payload: {json.dumps(payload, indent=2)}")
 
         # Instantiate the RaptorCallClient for DELETE request
         client = RaptorCallClient(
             url=api_url,
-            method='delete'
+            method='delete',
+            headers=headers,
+            body=payload
         )
 
         # Send the request
@@ -112,7 +134,8 @@ def delete_account_limitation(account_number: str, limitation_id: str) -> dict:
             "exception_message": str(e),
             "api_url": api_url,
             "account_number": account_number,
-            "limitation_id": limitation_id
+            "limitation_id": limitation_id,
+            "memo": memo
         }
         
         print(f"Delete limitation API call failed with exception: {type(e).__name__}")
