@@ -4,6 +4,7 @@ from .balances_agent import BalancesAgent
 from .exemptions_agent import ExemptionsAgent
 from .delinquency_agent import DelinquencyAgent
 from .chargeoff_agent import ChargeoffAgent
+from .limitations_agent import LimitationsAgent
 
 ManagerAgent = LlmAgent(
     model=openai_model,
@@ -19,6 +20,7 @@ ManagerAgent = LlmAgent(
     - If request contains keywords like "balance", "delinquent", "collectible", "amount", "owe", "debt" → delegate to balances_agent
     - If request contains keywords like "create delinquency", "delinquency creation", "generate delinquency", "upload delinquency to dropzone" → delegate to delinquency_agent
     - If request contains keywords like "chargeoff", "charge off", "removing charge off", "remove chargeoff tags", "chargeoff removal" → delegate to chargeoff_agent
+    - If request contains keywords like "limitation", "limitations", "limit", "add limitation", "delete limitation", "remove limitation", "get limitations" → delegate to limitations_agent
     - If request contains MULTIPLE intents (e.g., "both balances and exemptions", "all information") → delegate to ALL relevant agents
     - If request is unclear, ask for clarification about what specific information they need
     
@@ -31,6 +33,6 @@ ManagerAgent = LlmAgent(
     
     Always delegate the complete user request to let specialized agents handle the details.
     """,
-    sub_agents=[BalancesAgent, ExemptionsAgent, DelinquencyAgent, ChargeoffAgent],
+    sub_agents=[BalancesAgent, ExemptionsAgent, DelinquencyAgent, ChargeoffAgent, LimitationsAgent],
     output_key="response"
 )
