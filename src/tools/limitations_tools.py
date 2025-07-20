@@ -58,14 +58,83 @@ def get_account_limitations(account_number: str) -> dict:
             "error_details": error_details
         }
 
-def add_account_limitation(account_number: str, limitation_type: str, limitation_value: str, reason: str = "") -> dict:
+def add_account_limitation(account_number: str, request_body: str) -> dict:
     '''
-    Placeholder function for adding limitations. To be implemented later.
+    Adds a limitation to an account. User provides the complete JSON request body.
+    Workflow: User should first call get_account_limitations, then call this function.
     '''
-    return {
-        "status": "error",
-        "error_message": "Add limitation functionality not yet implemented. Please contact support."
-    }
+    print(f"--- Tool: add_account_limitation called for account: {account_number} ---")
+    print(f"Request body: {request_body}")
+    
+    # Basic input validation
+    if not account_number or not account_number.strip():
+        return {
+            "status": "error",
+            "error_message": "Account number is required and cannot be empty."
+        }
+    
+    if not request_body or not request_body.strip():
+        return {
+            "status": "error",
+            "error_message": "Request body JSON is required and cannot be empty."
+        }
+    
+    try:
+        # Validate that request_body is valid JSON
+        json.loads(request_body)
+    except json.JSONDecodeError as e:
+        return {
+            "status": "error",
+            "error_message": f"Invalid JSON in request body: {e}"
+        }
+    
+    try:
+        # Define the API URL for adding limitations
+        api_url = "https://te-lock-to-limitation.qa.paypal.com:20541/v2/risk/limitations"
+        
+        # Prepare headers matching the cURL format
+        headers = {
+            'X-PAYPAL-SECURITY-CONTEXT': f'{{"actor": {{"id": "123", "user_type": "ADMIN"}}, "subjects": [{{"subject": {{"account_number": "{account_number}"}}}}]}}',
+            'Content-Type': 'application/json'
+        }
+
+        print(f"Making API request to: {api_url}")
+        print(f"Request body: {request_body}")
+
+        # Instantiate the RaptorCallClient for POST request
+        client = RaptorCallClient(
+            url=api_url,
+            method='post',
+            headers=headers,
+            body=json.loads(request_body)
+        )
+
+        # Send the request
+        print("Sending add limitation request...")
+        response_data = client.send_request()
+        print(f"Add limitation API call successful.")
+        
+        return response_data
+        
+    except Exception as e:
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e),
+            "api_url": api_url,
+            "account_number": account_number,
+            "request_body": request_body
+        }
+        
+        print(f"Add limitation API call failed with exception: {type(e).__name__}")
+        print(f"Error details: {error_details}")
+        
+        logging.exception(f"add_account_limitation failed for account {account_number}")
+        
+        return {
+            "status": "error",
+            "error_message": f"Failed to add limitation: {e}",
+            "error_details": error_details
+        }
 
 def delete_account_limitation(account_number: str, limitation_id: str, memo: str = "") -> dict:
 

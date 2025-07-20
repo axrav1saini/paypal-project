@@ -23,9 +23,10 @@ LimitationsAgent = LlmAgent(
          * Start date (from limitation_status.limited_time or create_time)
     
     2. ADD LIMITATIONS: When a user wants to add a new limitation:
-       - ALWAYS call get_account_limitations FIRST to see current limitations
-       - Then call add_account_limitation with: account_number, limitation_type, limitation_value, reason
-       - Show both the previous limitations and the result of adding the new one
+       - FIRST call get_account_limitations to show current limitations
+       - Ask user to provide the complete JSON request body (e.g., {"type_id": "250"})
+       - THEN call add_account_limitation with: account_number, request_body
+       - Show the result of adding the new limitation
     
     3. DELETE LIMITATIONS: When a user wants to remove/delete a limitation:
        - FIRST call get_account_limitations to show current limitations with IDs
