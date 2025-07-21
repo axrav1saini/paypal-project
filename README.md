@@ -63,7 +63,9 @@ The system uses a multi-agent architecture with:
 - **Manager Agent**: Routes user requests to appropriate specialized agents
 - **Balances Agent**: Handles account balance queries from PayPal APIs
 - **Exemptions Agent**: Manages exemption-related requests
-- **Delinquency Agent**: Processes delinquency operations
+- **Delinquency Agent**: Processes delinquency-creation related operations
+- **Chargeoff Agent**: Handles charge-off operations and management
+- **Limitations Agent**: Manages account limitations and restrictions
 
 ## Usage
 
@@ -71,5 +73,7 @@ Interact with the chatbot using natural language for:
 - Account balances and collectible amounts
 - Exemption requests and status
 - Delinquency creation and management
+- Charge-off operations and tag management
+- Account limitations and restrictions
 
 *Note: Agent functionality is currently in development.*
