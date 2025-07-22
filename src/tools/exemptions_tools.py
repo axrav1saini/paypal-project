@@ -366,3 +366,162 @@ def generate_product_level_exemption_body(exemption_name: str, claim_verificatio
         "request_body": request_body,
         "message": "Product level exemption request body generated successfully"
     }
+
+def create_account_level_exemption(exemption_name: str, claim_verification_state: str, account_number: str) -> dict:
+    '''
+    Creates an account level exemption by generating request body and making API call.
+    '''
+    print(f"--- Tool: create_account_level_exemption called for account: {account_number} ---")
+    
+    # Generate request body first
+    body_result = generate_account_level_exemption_body(exemption_name, claim_verification_state, account_number)
+    
+    if body_result.get("status") != "success":
+        return body_result
+    
+    request_body = body_result.get("request_body")
+    
+    try:
+        api_url = "https://msmaster.qa.paypal.com:32526/v1/collections/exemptions"
+        
+        headers = {
+            "X-PayPal-Security-Context": f'{{"actor": {{"auth_claims": [],"account_number": "{account_number}","party_id": "{account_number}","user_type": "API_CALLER"}},"scopes": ["*"],"subjects": [{{"subject": {{"auth_claims": [],"account_number": "{account_number}","party_id": "{account_number}","user_type": "API_CALLER"}},"features": []}}]}}',
+            "Content-Type": "application/json",
+            "PayPal-Request-Id": f"{account_number}_{exemption_name.replace(' ', '_')}"
+        }
+        
+        print(f"Making POST request to create account level exemption: {exemption_name}")
+        print(f"Request body generated for account: {account_number}")
+        
+        client = RaptorCallClient(
+            url=api_url,
+            method='post',
+            headers=headers,
+            body=request_body
+        )
+        
+        response_data = client.send_request()
+        print(f"Account level exemption creation API call successful")
+        
+        return {
+            "status": "success",
+            "message": f"Account level exemption '{exemption_name}' created successfully for account {account_number}",
+            "exemption_type": "account_level",
+            "response_data": response_data
+        }
+        
+    except Exception as e:
+        return _handle_exemption_error(e, "account level exemption", {
+            "api_url": api_url,
+            "account_number": account_number,
+            "exemption_name": exemption_name
+        })
+
+def create_product_level_exemption(exemption_name: str, claim_verification_state: str, account_number: str, product_name: str) -> dict:
+    '''
+    Creates a product level exemption by generating request body and making API call.
+    '''
+    print(f"--- Tool: create_product_level_exemption called for account: {account_number} ---")
+    
+    # Generate request body first
+    body_result = generate_product_level_exemption_body(exemption_name, claim_verification_state, account_number, product_name)
+    
+    if body_result.get("status") != "success":
+        return body_result
+    
+    request_body = body_result.get("request_body")
+    
+    try:
+        api_url = "https://msmaster.qa.paypal.com:32526/v1/collections/exemptions/"
+        
+        headers = {
+            "X-PayPal-Security-Context": f'{{"global_session_id":"c295010b-b0aa-44f0-9d34-a664ab2ce2bd", "actor": {{"account_number": "{account_number}","id": "934","user_type":"ADMIN","auth_claims": ["USERNAME","PASSWORD"]}},"subjects": [{{"subject": {{"account_number": "{account_number}","id": "1413362","auth_claims": ["USERNAME","PASSWORD"], "auth_state": "LOGGEDIN"}}}}]}}',
+            "Content-Type": "application/json",
+            "PayPal-Request-Id": f"{account_number}_{exemption_name.replace(' ', '_')}_product"
+        }
+        
+        print(f"Making POST request to create product level exemption: {exemption_name}")
+        print(f"Request body generated for account: {account_number}, product: {product_name}")
+        
+        client = RaptorCallClient(
+            url=api_url,
+            method='post',
+            headers=headers,
+            body=request_body
+        )
+        
+        response_data = client.send_request()
+        print(f"Product level exemption creation API call successful")
+        
+        return {
+            "status": "success",
+            "message": f"Product level exemption '{exemption_name}' created successfully for account {account_number}",
+            "exemption_type": "product_level",
+            "response_data": response_data
+        }
+        
+    except Exception as e:
+        return _handle_exemption_error(e, "product level exemption", {
+            "api_url": api_url,
+            "account_number": account_number,
+            "exemption_name": exemption_name,
+            "product_name": product_name
+        })
+
+def _handle_exemption_error(exception, exemption_type: str, context_data: dict) -> dict:
+    '''
+    Centralized error handling for all exemption operations.
+    Extracts server response and formats error details consistently.
+    '''
+    # Extract server response from exception
+    server_response = _extract_server_response(exception)
+    
+    # Build error details with provided context
+    error_details = {
+        "exception_type": type(exception).__name__,
+        "exception_message": str(exception),
+        **context_data  # Merge in the context data (api_url, account_number, etc.)
+    }
+    
+    # Log the error
+    print(f"{exemption_type} creation failed: {type(exception).__name__}")
+    print(f"Error details: {error_details}")
+    logging.exception(f"{exemption_type} creation failed")
+    
+    return {
+        "status": "error",
+        "error_message": f"Failed to create {exemption_type}: {exception}",
+        "error_details": error_details,
+        "server_response": server_response
+    }
+
+def _extract_server_response(exception):
+    '''
+    Helper function to extract server response from various exception types.
+    Returns None if no response can be extracted.
+    '''
+    try:
+        # Try different methods to extract response body
+        exception_str = str(exception)
+        
+        # Method 1: Look for JSON in exception string
+        import re
+        import json
+        json_match = re.search(r'\{.*?"name".*?\}', exception_str, re.DOTALL)
+        if json_match:
+            response_text = json_match.group(0)
+            return json.loads(response_text)
+        
+        # Method 2: Check if exception has response attribute
+        if hasattr(exception, 'response'):
+            response_obj = getattr(exception, 'response')
+            if hasattr(response_obj, 'text'):
+                return json.loads(getattr(response_obj, 'text'))
+            elif hasattr(response_obj, 'content'):
+                content = getattr(response_obj, 'content')
+                return json.loads(content.decode('utf-8') if content else '{}')
+        
+        return None
+        
+    except Exception:
+        return None
