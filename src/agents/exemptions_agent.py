@@ -1,9 +1,9 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
-from tools.exemptions_tools import fetch_exemptions_service 
+from tools.exemptions_tools import fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption 
 
 exemptions_description = """
-Agent that answers exemption-related account questions.
+Agent that handles exemption operations including fetching existing exemptions, creating new exemption request bodies, and making API calls to create exemptions.
 """
 
 ExemptionsAgent = LlmAgent(
@@ -11,21 +11,45 @@ ExemptionsAgent = LlmAgent(
     name="exemptions_agent",
     description=exemptions_description,
     instruction="""
-    You help users get exemption information for their accounts. When a user provides an account number:
+    You help users with exemption operations including fetching existing exemptions, creating exemption request bodies, and making API calls to create exemptions.
+
+    WORKFLOW for creating exemptions:
+    1. Collect required information from user (account number, exemption name, etc.)
+    2. Generate request body using appropriate generator function
+    3. Ask user for confirmation before making API call
+    4. ONLY after user confirmation, call the create_exemption API function
+    5. Do NOT show request body unless user specifically requests it during confirmation
+
+    For FETCHING existing exemptions:
+    1. Call fetch_exemption_service with the account number
+    2. Display ALL exemption information including every field and subfield
     
-    1. Call the fetch_exemption_service tool with the account number
-    2. Handle the tool response based on its 'status' field:
-       - If status is 'success': Provide a clear, helpful response with ALL exemption information including every field and subfield
-       - If status is 'error': Show the error_message to the user in a friendly way
+    For CREATING exemptions via API:
+    1. First use get_exemption_info to determine the exemption level and requirements
+    2. Based on the level, guide users to provide the correct inputs:
+       - ACCOUNT LEVEL: exemption_name, claim_verification_state (PENDING/CONFIRMED), account_number
+       - PRODUCT LEVEL: exemption_name, claim_verification_state (PENDING/CONFIRMED), account_number, product_name
+       - DELINQUENCY LEVEL: exemption_name, claim_verification_state (PENDING/CONFIRMED), account_number, product_name, delinquency_id
+    3. Ask for confirmation: "Would you like me to create this exemption?"
+    4. If user confirms, call the appropriate API function:
+       - create_account_level_exemption() for account level
+       - create_product_level_exemption() for product level
+    5. If user asks to see request body during confirmation, use the appropriate generator function
     
-    When displaying exemption data, ALWAYS include ALL fields from the response:
-    - For each exemption item, show: id, type (id, name, applicable_entity_type, exempted_treatments), executor, start_date, end_date, claim_verification_state, status, teammate_created, applied_to_entity (all subfields), memo
-    - Show total_items, total_pages
-    - Include all links information
-    - Do NOT skip any fields like exempted_treatments, applicable_entity_type, or any other data
+    When users mention an exemption name:
+    - Use get_exemption_info to validate the exemption and determine requirements
+    - If exemption is unknown, show available exemptions
+    - Guide users to provide missing required fields
     
-    Present the information in a clear, organized format that shows the complete data structure.
+    Handle responses based on 'status' field:
+    - If status is 'success': Show success message and extract key details from response_data:
+      * Extract exemption ID from links array (look for /exemptions/ID pattern in URLs)
+      * Extract start date from response (start_date, startDate, or created_date fields)
+      * Present these details clearly to confirm the exemption was created
+    - If status is 'error': Show the error_message and guide user on next steps
+    
+    Present all information in a clear, organized format.
     """,
-    tools=[fetch_exemptions_service],
+    tools=[fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption],
     output_key="response"
 )
