@@ -3,8 +3,14 @@ import logging
 import json
 from typing import Dict, Any
 from mlorchsdk import RaptorCallClient
+from .balances_tools import get_comprehensive_balance_view
 
 def remove_chargeoff_tags(account_number: str) -> dict:
+    '''
+    THIS FEATURE DOES NOT WORK CURRENTLY AS DELETE , PATCH IS NOT SUPPORTED BY ML_ORCH_SDK LIBRARY
+    SUPPORT REQUEST HAS BEEN RAISED AND THIS FEATURE WILL GO LIVE WHEN ITS SUPPORTED
+    REFERANCE SLACK THREAD : https://paypal.slack.com/archives/C03D2NAA83C/p1752223926909339
+    '''
     '''
     Removes chargeoff tags from a PayPal account using PATCH method.
     '''
@@ -89,4 +95,50 @@ def remove_chargeoff_tags(account_number: str) -> dict:
             "error_details": error_details,
             "account_number": account_number,
             "operation": "remove_chargeoff_tags"
+        }
+
+def analyze_chargeoff_eligibility(account_number: str) -> dict:
+    '''
+    Analyzes why an account wasn't charged off by examining collectible vs current balances.
+    '''
+    print(f"--- Tool: analyze_chargeoff_eligibility called for account: {account_number} ---")
+    
+    if not account_number or not account_number.strip():
+        return {
+            "status": "error",
+            "error_message": "Account number is required and cannot be empty."
+        }
+    
+    try:
+        # Get comprehensive balance view
+        balance_data = get_comprehensive_balance_view(account_number)
+        
+        if balance_data.get('status') == 'error':
+            return {
+                "status": "error",
+                "error_message": f"Failed to fetch balance data: {balance_data.get('error_message')}",
+                "account_number": account_number
+            }
+        
+        return {
+            "status": "success",
+            "account_number": account_number,
+            "operation": "chargeoff_eligibility_analysis",
+            "balance_analysis": balance_data
+        }
+        
+    except Exception as e:
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e)
+        }
+        
+        logging.exception(f"analyze_chargeoff_eligibility failed for account {account_number}")
+        
+        return {
+            "status": "error",
+            "error_message": f"Chargeoff analysis failed: {e}",
+            "error_details": error_details,
+            "account_number": account_number,
+            "operation": "chargeoff_eligibility_analysis"
         }

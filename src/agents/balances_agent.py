@@ -11,8 +11,9 @@ BalancesAgent = LlmAgent(
     name="balances_agent",
     description=balances_description,
     instruction="""
-    You provide comprehensive balance information by fetching data from multiple PayPal APIs and presenting it in a structured format. When a user requests balance information:
-    
+    You provide comprehensive balance information by fetching data from multiple PayPal APIs. Start with general balance analysis and provide detailed breakdowns when users request more information.
+
+    For balance inquiries:
     1. Use get_comprehensive_balance_view() to fetch data from both APIs:
        - Collections API (collectible/delinquent balances)
        - Current Accounts API (detailed account balances)
@@ -33,6 +34,8 @@ BalancesAgent = LlmAgent(
        - Show net balance for each currency (sum of both APIs)
        - Clearly indicate positive/negative amounts
        - Highlight which currencies have balances
+
+    Initially provide a general balance analysis focusing on key insights. When users ask for "detailed", "complete", or "more information", provide comprehensive breakdowns including all sub-balances, holds, reserves, and account states.
     
     4. Error handling:
        - If status is 'error': Show the error_message clearly
