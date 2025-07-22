@@ -2,9 +2,11 @@ import csv
 import os
 import io
 import paramiko
+import json
 from datetime import datetime
 import logging
 from dotenv import load_dotenv
+from mlorchsdk import RaptorCallClient
 
 # Load environment variables
 load_dotenv()
@@ -173,3 +175,89 @@ def _upload_content_with_paramiko(sftp_details: dict, file_info: dict) -> dict:
         if client:
             client.close()
             print("Connection closed.")
+
+
+def fetch_active_delinquencies(account_number: str) -> dict:
+    """
+    Searches for active delinquencies on an account using the PayPal Collections API.
+    
+    Args:
+        account_number (str): The account number to search delinquencies for
+        
+    Returns:
+        dict: Result of the delinquency search
+    """
+    print(f"--- Tool: fetch_active_delinquencies called for account: {account_number} ---")
+    
+    # Basic input validation
+    if not account_number or not account_number.strip():
+        return {
+            "status": "error",
+            "error_message": "Account number is required and cannot be empty."
+        }
+    
+    try:
+        api_url = "https://msmaster.qa.paypal.com:17802/v1/collections/search-delinquencies"
+        
+        request_body = {
+            "tenant_name": "PAYPAL",
+            "accounts": [
+                {
+                    "account_number": account_number
+                }
+            ],
+            "delinquency_statuses": [
+                "NEW",
+                "IN_PROGRESS"
+            ]
+        }
+        
+        headers = {
+            "PayPal-Request-Id": f"delinquency-search-{account_number}",
+            "Content-Type": "application/json",
+            "X-PayPal-Security-Context": f'{{"global_session_id":"c295010b-b0aa-44f0-9d34-a664ab2ce2bd", "actor": {{"account_number": "{account_number}","id": "1413362","user_type":"ADMIN","auth_claims": ["USERNAME","PASSWORD"]}},"subjects": [{{"subject": {{"account_number": "{account_number}","id": "1413362","auth_claims": ["USERNAME","PASSWORD"], "auth_state": "LOGGEDIN"}}}}]}}'
+        }
+
+        print(f"Making API request to: {api_url}")
+        print(f"Searching delinquencies for account: {account_number}")
+        print(f"Request body: {json.dumps(request_body, indent=2)}")
+
+        client = RaptorCallClient(
+            url=api_url,
+            method='post',
+            headers=headers,
+            body=request_body
+        )
+
+        print("Sending request...")
+        response_data = client.send_request()
+        print(f"Delinquency search API call successful. Response received.")
+        
+        return {
+            "status": "success",
+            "message": f"Successfully retrieved active delinquencies for account {account_number}",
+            "account_number": account_number,
+            "response_data": response_data
+        }
+        
+    except Exception as e:
+        # Error handling and logging
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e),
+            "account_number": account_number,
+            "api_url": api_url,
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+        
+        print(f"Delinquency search failed with exception: {type(e).__name__}")
+        print(f"Error details: {error_details}")
+        
+        # Log the full exception for debugging
+        logging.exception(f"fetch_active_delinquencies failed for account {account_number}")
+        
+        return {
+            "status": "error",
+            "error_message": f"Delinquency search failed: {e}",
+            "error_details": error_details
+        }

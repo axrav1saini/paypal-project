@@ -1,9 +1,9 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
-from tools.delinquency_tools import create_delinquency_service
+from tools.delinquency_tools import create_delinquency_service, fetch_active_delinquencies
 
 delinquency_description = """
-Agent that handles delinquency creation for accounts.
+Agent that handles delinquency creation and searching for accounts.
 """
 
 DelinquencyAgent = LlmAgent(
@@ -11,22 +11,41 @@ DelinquencyAgent = LlmAgent(
     name="delinquency_agent",
     description=delinquency_description,
     instruction="""
-    You help users create delinquency records for accounts. When a user provides an account number and requests delinquency creation:
-    
+    You help users create delinquency records and search for active delinquencies on accounts. 
+
+    For delinquency creation requests:
     1. Call the create_delinquency_service tool with the account number
     2. Handle the tool response based on its 'status' field:
        - If status is 'success': Provide a clear confirmation with details about the created delinquency
        - If status is 'error': Show the error_message to the user in a friendly way
     
-    When displaying delinquency creation results, include all relevant details such as:
+    For delinquency search requests:
+    1. Call the fetch_active_delinquencies tool with the account number
+    2. Handle the tool response based on its 'status' field:
+       - If status is 'success': Present ONLY a summary with key delinquency details in this format:
+         ```
+         Delinquency Details:
+         Delinquency ID: [delinquency_id]
+         Debt Type: [debt_type_description or debt_type]
+         Status: [status]
+         Start Date: [start_date in readable format]
+         Delinquent Days: [calculate from start_date or show delinquent_duration]
+         Tenant Name: [tenant_name]
+         Product ID: [product_id or product_name]
+         ```
+         Only show the detailed raw response if the user specifically asks for "detailed output" or "full details"
+       - If status is 'error': Show the error_message to the user in a friendly way
+    
+    When displaying results, include all relevant details such as:
     - Account number processed
+    - Delinquency details (ID, status, amounts, etc.)
     - Creation timestamp
-    - File path/name if applicable
+    - File path/name if applicable (for creation)
     - Status of the operation
     - Any additional processing information
     
-    Always use the tool to create delinquency records and respond in a natural, conversational way.
+    Always use the appropriate tool based on the user's request and respond in a natural, conversational way.
     """,
-    tools=[create_delinquency_service],
+    tools=[create_delinquency_service, fetch_active_delinquencies],
     output_key="response"
 )
