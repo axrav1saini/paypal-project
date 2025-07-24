@@ -2,6 +2,7 @@ import requests
 import logging
 import json
 from mlorchsdk import RaptorCallClient
+from tools.delinquency_tools import fetch_active_delinquencies
   
 def fetch_exemptions_service(account_number: str) -> dict:
     '''
@@ -417,6 +418,67 @@ def create_account_level_exemption(exemption_name: str, claim_verification_state
             "exemption_name": exemption_name
         })
 
+def generate_delinquency_level_exemption_body(exemption_name: str, claim_verification_state: str, account_number: str, product_name: str, delinquency_id: str) -> dict:
+    '''
+    Generates request body for delinquency level exemption.
+    '''
+    print(f"--- Tool: generate_delinquency_level_exemption_body called ---")
+    
+    if not exemption_name or not claim_verification_state or not account_number or not product_name or not delinquency_id:
+        return {
+            "status": "error",
+            "error_message": "All fields are required: exemption_name, claim_verification_state, account_number, product_name, delinquency_id"
+        }
+    
+    if claim_verification_state not in ["PENDING", "CONFIRMED"]:
+        return {
+            "status": "error",
+            "error_message": "claim_verification_state must be either 'PENDING' or 'CONFIRMED'"
+        }
+    
+    exemption_info = get_exemption_info(exemption_name)
+    if exemption_info.get("status") == "error":
+        return exemption_info
+    
+    if exemption_info.get("exemption_level") != "delinquency_level":
+        return {
+            "status": "error",
+            "error_message": f"{exemption_name} is a {exemption_info.get('exemption_level')} exemption, not delinquency level"
+        }
+    
+    # Validate the delinquency ID
+    validation_result = validate_delinquency_id(account_number, delinquency_id)
+    if validation_result.get("status") != "success":
+        return validation_result
+    
+    print("Debug - exemption_name input:", exemption_name)
+    print("Debug - exemption_info:", exemption_info)
+    print("Debug - enum_name:", exemption_info.get("enum_name"))
+
+    request_body = {
+        "type": {
+            "name": exemption_info.get("enum_name"),
+            "applicable_entity_type": exemption_info.get("applicable_entity_type")
+        },
+        "claim_verification_state": claim_verification_state,
+        "teammate_created": "collections-chatbot",
+        "applied_to_entity": {
+            "delinquency_id": delinquency_id,
+            "product_name": product_name,
+            "tenant_name": "PAYPAL",
+            "debt_id": account_number,
+            "account_number": account_number
+        }
+    }
+    
+    return {
+        "status": "success",
+        "exemption_type": "delinquency_level",
+        "exemption_id": exemption_info.get("exemption_id"),
+        "request_body": request_body,
+        "message": "Delinquency level exemption request body generated successfully"
+    }
+
 def create_product_level_exemption(exemption_name: str, claim_verification_state: str, account_number: str, product_name: str) -> dict:
     '''
     Creates a product level exemption by generating request body and making API call.
@@ -466,6 +528,126 @@ def create_product_level_exemption(exemption_name: str, claim_verification_state
             "account_number": account_number,
             "exemption_name": exemption_name,
             "product_name": product_name
+        })
+
+def validate_delinquency_id(account_number: str, delinquency_id: str) -> dict:
+    '''
+    Validates if a delinquency ID exists in active delinquencies for an account.
+    Returns all active delinquencies if validation fails.
+    '''
+    print(f"--- Tool: validate_delinquency_id called for account: {account_number}, delinquency_id: {delinquency_id} ---")
+    
+    if not account_number or not delinquency_id:
+        return {
+            "status": "error",
+            "error_message": "Both account_number and delinquency_id are required"
+        }
+    
+    # Fetch active delinquencies
+    delinquencies_result = fetch_active_delinquencies(account_number)
+    
+    if delinquencies_result.get("status") != "success":
+        return {
+            "status": "error",
+            "error_message": f"Failed to fetch active delinquencies: {delinquencies_result.get('error_message')}",
+            "error_details": delinquencies_result
+        }
+    
+    # Extract delinquency information from response
+    response_data = delinquencies_result.get("response_data", {})
+    delinquency_data = response_data.get("delinquency_data", [])
+    
+    if not delinquency_data:
+        return {
+            "status": "error",
+            "error_message": f"No active delinquencies found for account {account_number}",
+            "active_delinquencies": []
+        }
+    
+    # Build list of active delinquencies with details
+    active_delinquencies = []
+    valid_delinquency_ids = []
+    
+    for delinquency in delinquency_data:
+        delinquency_info = delinquency.get("delinquency", {})
+        del_id = delinquency_info.get("id")
+        if del_id:
+            valid_delinquency_ids.append(str(del_id))
+            active_delinquencies.append({
+                "delinquency_id": str(del_id),
+                "product_name": delinquency_info.get("product_name"),
+                "status": delinquency_info.get("status"),
+                "delinquent_amount": delinquency_info.get("delinquent_amount", {})
+            })
+    
+    # Check if provided delinquency_id is valid
+    if str(delinquency_id) in valid_delinquency_ids:
+        return {
+            "status": "success",
+            "message": f"Delinquency ID {delinquency_id} is valid for account {account_number}",
+            "is_valid": True,
+            "delinquency_id": delinquency_id
+        }
+    else:
+        return {
+            "status": "error",
+            "error_message": f"Delinquency ID {delinquency_id} is not valid for account {account_number}",
+            "is_valid": False,
+            "provided_delinquency_id": delinquency_id,
+            "active_delinquencies": active_delinquencies,
+            "total_active_delinquencies": len(active_delinquencies),
+            "message": f"Please use one of the {len(active_delinquencies)} active delinquency IDs listed above"
+        }
+
+def create_delinquency_level_exemption(exemption_name: str, claim_verification_state: str, account_number: str, product_name: str, delinquency_id: str) -> dict:
+    '''
+    Creates a delinquency level exemption by generating request body and making API call.
+    '''
+    print(f"--- Tool: create_delinquency_level_exemption called for account: {account_number} ---")
+    
+    body_result = generate_delinquency_level_exemption_body(exemption_name, claim_verification_state, account_number, product_name, delinquency_id)
+    
+    if body_result.get("status") != "success":
+        return body_result
+    
+    request_body = body_result.get("request_body")
+    
+    try:
+        api_url = "https://msmaster.qa.paypal.com:32526/v1/collections/exemptions/"
+        
+        headers = {
+            "X-PayPal-Security-Context": f'{{"actor" : {{"auth_claims" : [ ],"account_number" : "{account_number}","party_id" : "{account_number}","user_type" : "API_CALLER"}},"scopes" : [ "*" ],"subjects" : [ {{"subject" : {{"auth_claims" : [ ],"account_number" : "{account_number}","party_id" : "{account_number}","user_type" : "API_CALLER"}},"features" : [ ]}} ]}}',
+            "Content-Type": "application/json",
+            "PayPal-Request-Id": f"{account_number}_{exemption_name.replace(' ', '_')}_delinquency"
+        }
+        
+        print(f"Making POST request to create delinquency level exemption: {exemption_name}")
+        print(f"Request body generated for account: {account_number}, product: {product_name}, delinquency_id: {delinquency_id}")
+        
+        client = RaptorCallClient(
+            url=api_url,
+            method='post',
+            headers=headers,
+            body=request_body
+        )
+        
+        response_data = client.send_request()
+        print(f"Delinquency level exemption creation API call successful")
+        
+        return {
+            "status": "success",
+            "message": f"Delinquency level exemption '{exemption_name}' created successfully for account {account_number}",
+            "exemption_type": "delinquency_level",
+            "response_data": response_data
+        }
+        
+    except Exception as e:
+        return _handle_exemption_error(e, "delinquency level exemption", {
+            "api_url": api_url,
+            "account_number": account_number,
+            "exemption_name": exemption_name,
+            "product_name": product_name,
+            "delinquency_id": delinquency_id
         })
 
 def _handle_exemption_error(exception, exemption_type: str, context_data: dict) -> dict:

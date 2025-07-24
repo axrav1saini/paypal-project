@@ -1,6 +1,7 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
-from tools.exemptions_tools import fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption 
+from tools.exemptions_tools import fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, generate_delinquency_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption, create_delinquency_level_exemption, validate_delinquency_id
+from tools.delinquency_tools import fetch_active_delinquencies 
 
 exemptions_description = """
 Agent that handles exemption operations including fetching existing exemptions, creating new exemption request bodies, and making API calls to create exemptions.
@@ -30,11 +31,17 @@ ExemptionsAgent = LlmAgent(
        - ACCOUNT LEVEL: exemption_name, claim_verification_state (PENDING/CONFIRMED), account_number
        - PRODUCT LEVEL: exemption_name, claim_verification_state (PENDING/CONFIRMED), account_number, product_name
        - DELINQUENCY LEVEL: exemption_name, claim_verification_state (PENDING/CONFIRMED), account_number, product_name, delinquency_id
-    3. Ask for confirmation: "Would you like me to create this exemption?"
-    4. If user confirms, call the appropriate API function:
+    3. For DELINQUENCY LEVEL exemptions:
+       - First call fetch_active_delinquencies to check if delinquencies exist on the account
+       - If no delinquencies exist, inform user and suggest creating delinquencies first
+       - If delinquencies exist, display all active delinquencies with their IDs and ask user to choose one
+       - Guide user to provide the correct delinquency_id from the list
+    4. Ask for confirmation: "Would you like me to create this exemption?"
+    5. If user confirms, call the appropriate API function:
        - create_account_level_exemption() for account level
        - create_product_level_exemption() for product level
-    5. If user asks to see request body during confirmation, use the appropriate generator function
+       - create_delinquency_level_exemption() for delinquency level
+    6. If user asks to see request body during confirmation, use the appropriate generator function
     
     When users mention an exemption name:
     - Use get_exemption_info to validate the exemption and determine requirements
@@ -50,6 +57,6 @@ ExemptionsAgent = LlmAgent(
     
     Present all information in a clear, organized format.
     """,
-    tools=[fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption],
+    tools=[fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, generate_delinquency_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption, create_delinquency_level_exemption, validate_delinquency_id, fetch_active_delinquencies],
     output_key="response"
 )

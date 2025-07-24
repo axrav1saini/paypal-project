@@ -49,7 +49,6 @@ def get_account_limitations(account_number: str) -> dict:
         print(f"API call failed with exception: {type(e).__name__}")
         print(f"Error details: {error_details}")
         
-        # Log the full exception for debugging
         logging.exception(f"get_account_limitations failed for account {account_number}")
         
         return {
@@ -182,7 +181,6 @@ def delete_account_limitation(account_number: str, limitation_id: str, memo: str
         print(f"Making API request to: {api_url}")
         print(f"Payload: {json.dumps(payload, indent=2)}")
 
-        # Instantiate the RaptorCallClient for DELETE request
         client = RaptorCallClient(
             url=api_url,
             method='delete',
@@ -190,7 +188,6 @@ def delete_account_limitation(account_number: str, limitation_id: str, memo: str
             body=payload
         )
 
-        # Send the request
         print("Sending delete limitation request...")
         response_data = client.send_request()
         print(f"Delete limitation API call successful.")
