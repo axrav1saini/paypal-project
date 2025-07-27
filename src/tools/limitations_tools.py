@@ -2,7 +2,7 @@ import logging
 import json
 from mlorchsdk import RaptorCallClient
 
-def get_account_limitations(account_number: str) -> dict:
+def get_all_account_limitations(account_number: str) -> dict:
     '''
     Calls PayPal API to fetch current limitations for an account using the secure RaptorCallClient.
     Returns the complete API response for the LLM to process and format as needed.
@@ -57,10 +57,72 @@ def get_account_limitations(account_number: str) -> dict:
             "error_details": error_details
         }
 
+def get_active_account_limitations(account_number: str) -> dict:
+    '''
+    Fetches only ACTIVE limitations for an account. Use this function when:
+    - User wants to delete limitations (to show only active ones)
+    - User specifically asks for active limitations only
+    
+    Use get_all_account_limitations() when user wants to see ALL limitations regardless of status.
+    '''
+    print(f"--- Tool: get_active_account_limitations called for account: {account_number} ---")
+    
+    # Basic input validation
+    if not account_number or not account_number.strip():
+        return {
+            "status": "error",
+            "error_message": "Account number is required and cannot be empty."
+        }
+    
+    try:
+        # Define the API URL for active limitations only
+        api_url = f"https://msmaster.qa.paypal.com:20541/v2/risk/limitations?account_number={account_number}&status=ACTIVE"
+
+        print(f"Making API request to: {api_url}")
+        print(f"Account number in request: {account_number}")
+
+        # Instantiate the RaptorCallClient
+        client = RaptorCallClient(
+            url=api_url,
+            method='get'
+        )
+
+        # Send the request and return the response
+        print("Sending request for active limitations...")
+        response_data = client.send_request()
+        print(f"API call successful. Active limitations response received.")
+        
+        # Return the complete response for LLM processing
+        return response_data
+        
+    except Exception as e:
+        # The client may raise exceptions, which we catch here
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e),
+            "api_url": api_url,
+            "account_number": account_number
+        }
+        
+        print(f"API call failed with exception: {type(e).__name__}")
+        print(f"Error details: {error_details}")
+        
+        logging.exception(f"get_active_account_limitations failed for account {account_number}")
+        
+        return {
+            "status": "error",
+            "error_message": f"API call failed: {e}",
+            "error_details": error_details
+        }
+
 def add_account_limitation(account_number: str, request_body: str) -> dict:
     '''
     Adds a limitation to an account. User provides the complete JSON request body.
     Workflow: User should first call get_account_limitations, then call this function.
+    
+    IMPORTANT: When this function succeeds, the response contains a "links" array with the new limitation ID.
+    Extract the limitation ID from the href URL (e.g., "1116708889" from ".../limitations/1116708889") 
+    and clearly present it to the user as "New limitation ID: [ID]".
     '''
     print(f"--- Tool: add_account_limitation called for account: {account_number} ---")
     print(f"Request body: {request_body}")
