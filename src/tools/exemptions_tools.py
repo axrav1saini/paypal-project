@@ -1,6 +1,7 @@
 import requests
 import logging
 import json
+from datetime import datetime, timedelta
 from mlorchsdk import RaptorCallClient
 from tools.delinquency_tools import fetch_active_delinquencies
   
@@ -220,7 +221,6 @@ def get_exemption_info(exemption_name: str) -> dict:
     
     exemption_name_upper = exemption_name.upper().strip()
 
-    # Direct lookup
     exemption_info = COLLECTION_EXEMPTIONS.get(exemption_name_upper)
     
     if not exemption_info:
@@ -707,3 +707,268 @@ def _extract_server_response(exception):
         
     except Exception:
         return None
+
+def get_exemption_by_id(exemption_id: str, account_number: str) -> dict:
+    '''
+    Gets exemption details by exemption ID using GET request.
+    
+    Args:
+        exemption_id: The ID of the exemption to fetch
+        account_number: Account number for security context
+    
+    Returns:
+        Dictionary with status and exemption data
+    '''
+    print(f"--- Tool: get_exemption_by_id called for exemption ID: {exemption_id} ---")
+    
+    # Basic input validation
+    if not exemption_id or not exemption_id.strip():
+        return {
+            "status": "error",
+            "error_message": "Exemption ID is required and cannot be empty."
+        }
+    
+    if not account_number or not account_number.strip():
+        return {
+            "status": "error",
+            "error_message": "Account number is required and cannot be empty."
+        }
+    
+    try:
+        api_url = f"https://msmaster.qa.paypal.com:32526/v1/collections/exemptions/{exemption_id}"
+        
+        print(f"Making GET request to fetch exemption details: {api_url}")
+        
+        # Security context
+        security_context = {
+            "global_session_id": "c295010b-b0aa-44f0-9d34-a664ab2ce2bd",
+            "actor": {
+                "account_number": account_number,
+                "id": "1413362",
+                "user_type": "ADMIN",
+                "auth_claims": ["USERNAME", "PASSWORD"]
+            },
+            "subjects": [{
+                "subject": {
+                    "account_number": account_number,
+                    "id": "1413362",
+                    "auth_claims": ["USERNAME", "PASSWORD"],
+                    "auth_state": "LOGGEDIN"
+                }
+            }]
+        }
+        
+        # Instantiate the RaptorCallClient for GET request
+        client = RaptorCallClient(
+            url=api_url,
+            method='get',
+            headers={
+                'X-PayPal-Security-Context': json.dumps(security_context),
+                'Content-Type': 'application/json'
+            }
+        )
+        
+        # Send the GET request
+        print("Sending GET request to fetch exemption details...")
+        response_data = client.send_request()
+        print(f"Get exemption details call successful. Response received.")
+        
+        return {
+            "status": "success",
+            "data": response_data,
+            "exemption_id": exemption_id,
+            "operation": "get_exemption_by_id"
+        }
+        
+    except Exception as e:
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e)
+        }
+        
+        print(f"Get exemption details call failed with exception: {type(e).__name__}")
+        print(f"Error details: {error_details}")
+        
+        logging.exception(f"get_exemption_by_id failed for exemption ID {exemption_id}")
+        
+        return {
+            "status": "error",
+            "error_message": f"Get exemption details call failed: {e}",
+            "error_details": error_details,
+            "exemption_id": exemption_id,
+            "operation": "get_exemption_by_id"
+        }
+
+def generate_exemption_update_body(
+    exemption_name: str,
+    exemption_id: str,
+    account_number: str = "",
+    start_date: str = "",
+    end_date: str = "",
+    claim_verification_state: str = "",
+    status: str = "",
+    teammate_updated: str = ""
+) -> dict:
+    '''
+    Generates request body for updating an exemption.
+    Uses exemption name to get type ID from static enum.
+    Sets default values for dates and other fields.
+    '''
+    print(f"--- Tool: generate_exemption_update_body called for exemption: {exemption_name} ---")
+    
+    if not exemption_name:
+        return {
+            "status": "error",
+            "error_message": "Exemption name is required"
+        }
+    
+    # Get exemption info from static mapping
+    exemption_info = get_exemption_info(exemption_name)
+    if exemption_info.get("status") == "error":
+        return exemption_info
+    
+    # Set default values
+    if not start_date:
+        start_date = datetime.now().strftime("%Y-%m-%d")
+    if not end_date:
+        end_date = (datetime.now() + timedelta(days=30)).strftime("%Y-%m-%d")
+    if not claim_verification_state:
+        claim_verification_state = "PENDING"
+    if not status:
+        status = "INACTIVE"
+    if not teammate_updated:
+        teammate_updated = "collections-chatbot"
+    
+    # Account number will always be present
+    debt_id = account_number
+    acc_number = account_number
+    
+    # Build the update body
+    update_body = {
+        "id": exemption_id,
+        "type": {
+            "id": exemption_info.get("exemption_id"),
+            "name": exemption_info.get("enum_name"),
+            "applicable_entity_type": exemption_info.get("applicable_entity_type"),
+            "exempted_treatments": ["NOTIFICATION"]
+        },
+        "start_date": start_date,
+        "end_date": end_date,
+        "claim_verification_state": claim_verification_state,
+        "status": status,
+        "teammate_updated": teammate_updated,
+        "applied_to_entity": {
+            "product_name": "STANDARD_BALANCE_ACCOUNT",
+            "tenant_name": "PAYPAL",
+            "debt_id": debt_id,
+            "account_number": acc_number
+        },
+        "agency_name": "MOR_DMC"
+    }
+    
+    return {
+        "status": "success",
+        "request_body": update_body,
+        "exemption_type_id": exemption_info.get("exemption_id"),
+        "message": f"Update request body generated for {exemption_name}"
+    }
+
+def update_exemption(exemption_id: str, exemption_data: dict, account_number: str) -> dict:
+    '''
+    Updates an exemption using PUT request to collections exemptions API.
+    
+    Args:
+        exemption_id: The ID of the exemption to update
+        exemption_data: Dictionary containing exemption update data
+        account_number: Account number for security context
+    
+    Returns:
+        Dictionary with status and response data
+    '''
+    print(f"--- Tool: update_exemption called for exemption ID: {exemption_id} ---")
+    
+    # Basic input validation
+    if not exemption_id or not exemption_id.strip():
+        return {
+            "status": "error",
+            "error_message": "Exemption ID is required and cannot be empty."
+        }
+    
+    if not exemption_data:
+        return {
+            "status": "error",
+            "error_message": "Exemption data is required and cannot be empty."
+        }
+    
+    if not account_number or not account_number.strip():
+        return {
+            "status": "error",
+            "error_message": "Account number is required and cannot be empty."
+        }
+    
+    try:
+        api_url = f"https://msmaster.qa.paypal.com:32526/v1/collections/exemptions/{exemption_id}"
+        
+        print(f"Making update exemption PUT request to: {api_url}")
+        
+        # Security context using provided account number
+        security_context = {
+            "global_session_id": "c295010b-b0aa-44f0-9d34-a664ab2ce2bd",
+            "actor": {
+                "account_number": account_number,
+                "id": "934",
+                "user_type": "ADMIN",
+                "auth_claims": ["USERNAME", "PASSWORD"]
+            },
+            "subjects": [{
+                "subject": {
+                    "account_number": account_number,
+                    "id": "1413362",
+                    "auth_claims": ["USERNAME", "PASSWORD"],
+                    "auth_state": "LOGGEDIN"
+                }
+            }]
+        }
+        
+        # Instantiate the RaptorCallClient for PUT request
+        client = RaptorCallClient(
+            url=api_url,
+            method='put',
+            headers={
+                'X-PayPal-Security-Context': json.dumps(security_context),
+                'Content-Type': 'application/json',
+                'Prefer': 'representation'
+            },
+            body=exemption_data
+        )
+        
+        # Send the PUT request to update exemption
+        print("Sending update exemption PUT request...")
+        response_data = client.send_request()
+        print(f"Update exemption PUT call successful. Response received.")
+        
+        return {
+            "status": "success",
+            "data": response_data,
+            "exemption_id": exemption_id,
+            "operation": "update_exemption"
+        }
+        
+    except Exception as e:
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e)
+        }
+        
+        print(f"Update exemption PUT call failed with exception: {type(e).__name__}")
+        print(f"Error details: {error_details}")
+        
+        logging.exception(f"update_exemption failed for exemption ID {exemption_id}")
+        
+        return {
+            "status": "error",
+            "error_message": f"Update exemption PUT call failed: {e}",
+            "error_details": error_details,
+            "exemption_id": exemption_id,
+            "operation": "update_exemption"
+        }
