@@ -49,14 +49,22 @@ ExemptionsAgent = LlmAgent(
     6. If user asks to see request body during confirmation, use the appropriate generator function
     
     For UPDATING exemptions via API:
-    1. Collect required information: exemption_name and exemption_id
-    2. Optionally call get_exemption_by_id() to show user current exemption details
-    3. Collect optional information that user wants to update (start_date, end_date, claim_verification_state, status, teammate_updated, account_number)
-    4. Use generate_exemption_update_body() to create the request body with user inputs and defaults
-    5. Show the complete request body to user for validation: "Here's the update request body that will be sent:"
-    6. Ask for confirmation: "Would you like me to proceed with updating this exemption?"
-    7. If user confirms, call update_exemption() with the exemption_id, generated request body, and account_number
-    8. Display the response and confirm successful update
+    1. Collect exemption_id from user (required)
+    2. Optionally collect account_number from user for validation
+    3. ALWAYS call get_exemption_by_id() first to:
+       - Verify the exemption exists and is accessible
+       - Extract the actual account_number from response (extracted_account_number field)
+       - Show user current exemption details for reference
+       - If user provided account_number, validate it matches the extracted_account_number
+       - If account numbers don't match, inform user and stop the process
+    4. Extract exemption_name from the fetched exemption details (from data.type.name field)
+    5. Use the extracted_account_number for all subsequent operations
+    6. Collect optional information that user wants to update (start_date, end_date, claim_verification_state, status, teammate_updated)
+    7. Use generate_exemption_update_body() to create the request body with user inputs and defaults
+    8. Show the complete request body to user for validation: "Here's the update request body that will be sent:"
+    9. Ask for confirmation: "Would you like me to proceed with updating this exemption?"
+    10. If user confirms, call update_exemption() with the exemption_id, generated request body, and extracted_account_number
+    11. Display the response and confirm successful update
     
     When users mention an exemption name:
     - Use get_exemption_info to validate the exemption and determine requirements

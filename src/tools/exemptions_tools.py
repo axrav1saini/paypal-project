@@ -708,13 +708,13 @@ def _extract_server_response(exception):
     except Exception:
         return None
 
-def get_exemption_by_id(exemption_id: str, account_number: str) -> dict:
+def get_exemption_by_id(exemption_id: str, account_number: str = "") -> dict:
     '''
     Gets exemption details by exemption ID using GET request.
     
     Args:
         exemption_id: The ID of the exemption to fetch
-        account_number: Account number for security context
+        account_number: Account number for security context (optional, defaults to placeholder)
     
     Returns:
         Dictionary with status and exemption data
@@ -728,11 +728,9 @@ def get_exemption_by_id(exemption_id: str, account_number: str) -> dict:
             "error_message": "Exemption ID is required and cannot be empty."
         }
     
+    # Use provided account_number or default placeholder for security context
     if not account_number or not account_number.strip():
-        return {
-            "status": "error",
-            "error_message": "Account number is required and cannot be empty."
-        }
+        account_number = "1413362"  # Default placeholder for security context
     
     try:
         api_url = f"https://msmaster.qa.paypal.com:32526/v1/collections/exemptions/{exemption_id}"
@@ -773,12 +771,24 @@ def get_exemption_by_id(exemption_id: str, account_number: str) -> dict:
         response_data = client.send_request()
         print(f"Get exemption details call successful. Response received.")
         
-        return {
+        # Extract account number from response for validation
+        extracted_account_number = None
+        if isinstance(response_data, dict):
+            applied_to_entity = response_data.get("applied_to_entity", {})
+            extracted_account_number = applied_to_entity.get("account_number")
+        
+        result = {
             "status": "success",
             "data": response_data,
             "exemption_id": exemption_id,
             "operation": "get_exemption_by_id"
         }
+        
+        # Add extracted account number to result
+        if extracted_account_number:
+            result["extracted_account_number"] = extracted_account_number
+            
+        return result
         
     except Exception as e:
         error_details = {
