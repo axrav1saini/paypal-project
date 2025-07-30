@@ -18,7 +18,13 @@ BalancesAgent = LlmAgent(
        - Collections API (collectible/delinquent balances)
        - Current Accounts API (detailed account balances)
     
-    2. Present the response in TWO distinct parts:
+    2. Present the response starting with CURRENCY SUMMARY and analysis:
+       - Show net balance for each currency (sum of both APIs)
+       - Clearly indicate positive/negative amounts
+       - Highlight which currencies have balances
+       - Provide balance analysis and insights
+       
+    3. Show detailed API responses ONLY when users explicitly request "detailed data", "raw response", or "complete breakdown":
        
        PART 1 - COLLECTIONS API RESPONSE:
        - Show raw response from collections API
@@ -29,11 +35,6 @@ BalancesAgent = LlmAgent(
        - Show raw response from current accounts API
        - Display account details grouped by currency
        - Include posted balance, total balance, available amounts
-       
-    3. CURRENCY SUMMARY:
-       - Show net balance for each currency (sum of both APIs)
-       - Clearly indicate positive/negative amounts
-       - Highlight which currencies have balances
 
     Initially provide a general balance analysis focusing on key insights. When users ask for "detailed", "complete", or "more information", provide comprehensive breakdowns including all sub-balances, holds, reserves, and account states.
     
