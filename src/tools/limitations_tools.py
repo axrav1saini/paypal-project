@@ -115,17 +115,85 @@ def get_active_account_limitations(account_number: str) -> dict:
             "error_details": error_details
         }
 
-def add_account_limitation(account_number: str, request_body: str) -> dict:
+def generate_limitation_body(type_id: str, level: str = "") -> dict:
     '''
-    Adds a limitation to an account. User provides the complete JSON request body.
-    Workflow: User should first call get_account_limitations, then call this function.
+    Generates the request body for adding limitations to an account.
     
+    Args:
+        type_id (str): The limitation type ID (required)
+        level (str, optional): The limitation level as string (optional)
+    
+    Returns:
+        dict: The request body for the limitation API
+        
+    Examples:
+        generate_limitation_body("250") -> {"type_id": "250"}
+        generate_limitation_body("250", "1") -> {"type_id": "250", "level": 1}
+    '''
+    print(f"--- Tool: generate_limitation_body called with type_id: {type_id}, level: {level} ---")
+    
+    # Basic input validation
+    if not type_id or not type_id.strip():
+        return {
+            "status": "error",
+            "error_message": "type_id is required and cannot be empty."
+        }
+    
+    try:
+        # Start with basic body containing type_id
+        body = {"type_id": type_id.strip()}
+        
+        # Add level if provided
+        if level and level.strip():
+            body["level"] = level.strip()
+            print(f"Generated body with level: {body}")
+        else:
+            print(f"Generated body without level: {body}")
+        
+        return {
+            "status": "success",
+            "body": body,
+            "json_string": json.dumps(body)
+        }
+        
+    except Exception as e:
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e),
+            "type_id": type_id,
+            "level": level
+        }
+        
+        print(f"generate_limitation_body failed with exception: {type(e).__name__}")
+        print(f"Error details: {error_details}")
+        
+        logging.exception(f"generate_limitation_body failed")
+        
+        return {
+            "status": "error",
+            "error_message": f"Failed to generate limitation body: {e}",
+            "error_details": error_details
+        }
+    
+def add_account_limitation(account_number: str, type_id: str, level: str = "") -> dict:
+    '''
+    Adds a limitation to an account using type_id and optional level.
+    This function generates the request body and sends the API request.
+    
+    Args:
+        account_number (str): The account number to add limitation to
+        type_id (str): The limitation type ID (required)
+        level (str, optional): The limitation level (optional)
+    
+    Returns:
+        dict: API response or error details
+        
     IMPORTANT: When this function succeeds, the response contains a "links" array with the new limitation ID.
     Extract the limitation ID from the href URL (e.g., "1116708889" from ".../limitations/1116708889") 
     and clearly present it to the user as "New limitation ID: [ID]".
     '''
     print(f"--- Tool: add_account_limitation called for account: {account_number} ---")
-    print(f"Request body: {request_body}")
+    print(f"Type ID: {type_id}, Level: {level}")
     
     # Basic input validation
     if not account_number or not account_number.strip():
@@ -134,20 +202,13 @@ def add_account_limitation(account_number: str, request_body: str) -> dict:
             "error_message": "Account number is required and cannot be empty."
         }
     
-    if not request_body or not request_body.strip():
-        return {
-            "status": "error",
-            "error_message": "Request body JSON is required and cannot be empty."
-        }
+    # Generate the request body using generate_limitation_body
+    body_result = generate_limitation_body(type_id, level)
     
-    try:
-        # Validate that request_body is valid JSON
-        json.loads(request_body)
-    except json.JSONDecodeError as e:
-        return {
-            "status": "error",
-            "error_message": f"Invalid JSON in request body: {e}"
-        }
+    if body_result.get("status") == "error":
+        return body_result
+    
+    request_body = body_result["body"]
     
     try:
         # Define the API URL for adding limitations
@@ -160,14 +221,14 @@ def add_account_limitation(account_number: str, request_body: str) -> dict:
         }
 
         print(f"Making API request to: {api_url}")
-        print(f"Request body: {request_body}")
+        print(f"Request body: {json.dumps(request_body, indent=2)}")
 
         # Instantiate the RaptorCallClient for POST request
         client = RaptorCallClient(
             url=api_url,
             method='post',
             headers=headers,
-            body=json.loads(request_body)
+            body=request_body
         )
 
         # Send the request
@@ -175,7 +236,14 @@ def add_account_limitation(account_number: str, request_body: str) -> dict:
         response_data = client.send_request()
         print(f"Add limitation API call successful.")
         
-        return response_data
+        return {
+            "status": "success",
+            "data": response_data,
+            "account_number": account_number,
+            "type_id": type_id,
+            "level": level,
+            "operation": "add_limitation"
+        }
         
     except Exception as e:
         error_details = {
@@ -183,6 +251,8 @@ def add_account_limitation(account_number: str, request_body: str) -> dict:
             "exception_message": str(e),
             "api_url": api_url,
             "account_number": account_number,
+            "type_id": type_id,
+            "level": level,
             "request_body": request_body
         }
         

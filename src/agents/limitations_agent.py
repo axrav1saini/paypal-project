@@ -1,6 +1,6 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
-from tools.limitations_tools import get_all_account_limitations, get_active_account_limitations, add_account_limitation, delete_account_limitation
+from tools.limitations_tools import get_all_account_limitations, get_active_account_limitations, add_account_limitation, delete_account_limitation, generate_limitation_body
 
 limitations_description = """
 Agent that handles account limitations: get, add, and delete operations.
@@ -25,8 +25,10 @@ LimitationsAgent = LlmAgent(
     
     2. ADD LIMITATIONS: When a user wants to add a new limitation:
        - FIRST call get_all_account_limitations to show current limitations
-       - Ask user to provide the complete JSON request body (e.g., {"type_id": "250"})
-       - THEN call add_account_limitation with: account_number, request_body
+       - Ask user to provide type_id and optionally level (e.g., type_id="250", level="1")
+       - BEFORE adding the limitation, call generate_limitation_body to show the user what request body will be used
+       - Ask user to REVIEW and CONFIRM the generated body parameters
+       - Only after user confirms, THEN call add_account_limitation with: account_number, type_id, level
        - Show the result of adding the new limitation
     
     3. DELETE LIMITATIONS: When a user wants to remove/delete a limitation:
@@ -50,6 +52,6 @@ LimitationsAgent = LlmAgent(
     
     IMPORTANT: For ADD and DELETE operations, you MUST get current limitations first, then perform the requested operation.
     """,
-    tools=[get_all_account_limitations, get_active_account_limitations, add_account_limitation, delete_account_limitation],
+    tools=[get_all_account_limitations, get_active_account_limitations, generate_limitation_body, add_account_limitation, delete_account_limitation],
     output_key="response"
 )
