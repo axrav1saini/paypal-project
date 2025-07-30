@@ -1,17 +1,15 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
 from tools.exemptions_tools import fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, generate_delinquency_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption, create_delinquency_level_exemption, validate_delinquency_id, update_exemption, generate_exemption_update_body, get_exemption_by_id
-from tools.delinquency_tools import fetch_active_delinquencies 
+from tools.delinquency_tools import fetch_active_delinquencies
+from utils.prompt_utils import add_master_commands, AgentDomain, PromptLevel 
 
 exemptions_description = """
 Agent that handles exemption operations including fetching existing exemptions, creating new exemption request bodies, and making API calls to create exemptions.
 """
 
-ExemptionsAgent = LlmAgent(
-    model=openai_model,
-    name="exemptions_agent",
-    description=exemptions_description,
-    instruction="""
+# Base instruction for exemptions agent
+base_exemptions_instruction = """
     You help users with exemption operations including fetching existing exemptions, creating exemption request bodies, and making API calls to create exemptions.
 
     WORKFLOW for creating exemptions:
@@ -78,8 +76,21 @@ ExemptionsAgent = LlmAgent(
       * Present these details clearly to confirm the exemption was created
     - If status is 'error': Show the error_message and guide user on next steps
     
-    Present all information in a clear, organized format.
-    """,
+Present all information in a clear, organized format.
+"""
+
+# Enhance with master commands and routing capabilities
+enhanced_exemptions_instruction = add_master_commands(
+    base_exemptions_instruction,
+    level=PromptLevel.ADVANCED,
+    exclude_domains=[AgentDomain.EXEMPTIONS]  # Don't route to self
+)
+
+ExemptionsAgent = LlmAgent(
+    model=openai_model,
+    name="exemptions_agent",
+    description=exemptions_description,
+    instruction=enhanced_exemptions_instruction,
     tools=[fetch_exemptions_service, generate_account_level_exemption_body, generate_product_level_exemption_body, generate_delinquency_level_exemption_body, get_exemption_info, create_account_level_exemption, create_product_level_exemption, create_delinquency_level_exemption, validate_delinquency_id, update_exemption, generate_exemption_update_body, get_exemption_by_id, fetch_active_delinquencies],
     output_key="response"
 )

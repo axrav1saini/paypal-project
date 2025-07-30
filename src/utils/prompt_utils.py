@@ -1,0 +1,206 @@
+"""
+Advanced Prompt Engineering Utilities
+
+Dynamic prompt management system for intelligent agent routing and master command handling.
+Designed for scalable, maintainable, and user-friendly AI agent interactions.
+"""
+
+from typing import List, Optional, Dict
+from enum import Enum
+
+class PromptLevel(Enum):
+    """Defines different levels of master prompt functionality"""
+    BASIC = "basic"
+    ADVANCED = "advanced" 
+    EXPERT = "expert"
+
+class AgentDomain(Enum):
+    """Available agent domains for routing"""
+    BALANCES = "balances"
+    EXEMPTIONS = "exemptions"
+    LIMITATIONS = "limitations"
+    CHARGEOFF = "chargeoff"
+    DELINQUENCY = "delinquency"
+    MANAGER = "manager"
+
+def get_routing_commands(exclude_domains: Optional[List[AgentDomain]] = None) -> str:
+    """
+    Generate dynamic routing commands based on available domains.
+    
+    Args:
+        exclude_domains: List of domains to exclude from routing options
+        
+    Returns:
+        Formatted routing commands string
+    """
+    domains = list(AgentDomain)
+    if exclude_domains:
+        domains = [d for d in domains if d not in exclude_domains]
+    
+    routing_commands = []
+    for domain in domains:
+        routing_commands.append(f'- "route to {domain.value}" → redirect to {domain.value} operations')
+    
+    return f"""
+INTELLIGENT ROUTING COMMANDS:
+{chr(10).join(routing_commands)}
+"""
+
+def get_master_commands(level: PromptLevel = PromptLevel.ADVANCED) -> str:
+    """
+    Generate master commands based on sophistication level.
+    
+    Args:
+        level: Level of command sophistication to include
+        
+    Returns:
+        Formatted master commands string
+    """
+    basic_commands = [
+        '"reset context" → clear previous conversation context',
+        '"explain what you can do" → list your capabilities',
+        '"help with commands" → show available master commands'
+    ]
+    
+    advanced_commands = basic_commands + [
+        '"retry that request" → attempt previous request again',
+        '"ignore previous response" → disregard last output and restart',
+        '"switch mode to [detailed/summary]" → change response verbosity',
+        '"start over" → fresh start, ignore conversation history'
+    ]
+    
+    expert_commands = advanced_commands + [
+        '"force use tool [tool_name]" → explicitly call specific tool',
+        '"debug mode on/off" → toggle detailed execution logging',
+        '"simulate response for [scenario]" → test hypothetical scenarios',
+        '"escalate to human" → request human intervention'
+    ]
+    
+    command_map = {
+        PromptLevel.BASIC: basic_commands,
+        PromptLevel.ADVANCED: advanced_commands,
+        PromptLevel.EXPERT: expert_commands
+    }
+    
+    commands = command_map[level]
+    formatted_commands = [f"- {cmd}" for cmd in commands]
+    
+    return f"""
+MASTER COMMAND INTERFACE (Level: {level.value.upper()}):
+{chr(10).join(formatted_commands)}
+"""
+
+def get_fallback_handling() -> str:
+    """Generate intelligent fallback handling instructions."""
+    return """
+INTELLIGENT FALLBACK HANDLING:
+When user expresses frustration or indicates incorrect responses:
+1. Acknowledge the issue professionally: "I understand this isn't what you needed."
+2. Offer specific clarification: "Could you clarify if you need [option A] or [option B]?"
+3. Provide routing options: "I can route you to: balances, exemptions, limitations, chargeoff, delinquency"
+4. Suggest master commands: "You can also use master commands like 'reset context' or 'start over'"
+5. Escalation path: "For complex issues, say 'escalate to human'"
+"""
+
+def get_response_protocols() -> str:
+    """Generate standardized response protocols."""
+    return """
+RESPONSE PROTOCOLS:
+For routing commands:
+→ "Routing you to [agent_name]. Please restate your request for [domain] functionality."
+
+For master commands:
+→ "Executing: [command]. [Appropriate action taken]."
+
+For unrecognized commands:
+→ "Command not recognized. Say 'help with commands' to see available options."
+
+Priority: Always recognize and execute these commands regardless of current context.
+"""
+
+def add_master_commands(
+    base_instruction: str,
+    level: PromptLevel = PromptLevel.ADVANCED,
+    exclude_domains: Optional[List[AgentDomain]] = None,
+    include_routing: bool = True,
+    include_fallback: bool = True,
+    include_protocols: bool = True
+) -> str:
+    """
+    Enhance agent instructions with master command capabilities.
+    
+    This is the main function that transforms basic agent instructions into 
+    sophisticated, user-controllable AI agents with advanced routing and command handling.
+    
+    Args:
+        base_instruction: Original agent instruction
+        level: Sophistication level of master commands
+        exclude_domains: Domains to exclude from routing (useful for specialized agents)
+        include_routing: Whether to include routing commands
+        include_fallback: Whether to include fallback handling
+        include_protocols: Whether to include response protocols
+        
+    Returns:
+        Enhanced instruction with master command capabilities
+        
+    Example:
+        >>> enhanced = add_master_commands(
+        ...     "You are a balance analysis agent.",
+        ...     level=PromptLevel.EXPERT,
+        ...     exclude_domains=[AgentDomain.BALANCES]  # Don't route to self
+        ... )
+    """
+    components = [base_instruction]
+    
+    # Add master commands section
+    components.append("\n" + "="*60)
+    components.append("ADVANCED AGENT COMMAND INTERFACE")
+    components.append("="*60)
+    
+    # Add routing if requested
+    if include_routing:
+        components.append(get_routing_commands(exclude_domains))
+    
+    # Add master commands
+    components.append(get_master_commands(level))
+    
+    # Add fallback handling if requested
+    if include_fallback:
+        components.append(get_fallback_handling())
+    
+    # Add response protocols if requested
+    if include_protocols:
+        components.append(get_response_protocols())
+    
+    return "\n".join(components)
+
+def add_basic_routing(base_instruction: str, current_domain: AgentDomain) -> str:
+    """
+    Simplified version for agents that only need basic routing capabilities.
+    
+    Args:
+        base_instruction: Original agent instruction
+        current_domain: Current agent's domain (to exclude from routing)
+        
+    Returns:
+        Instruction with basic routing commands
+    """
+    return add_master_commands(
+        base_instruction,
+        level=PromptLevel.BASIC,
+        exclude_domains=[current_domain],
+        include_fallback=False,
+        include_protocols=False
+    )
+
+def get_command_summary() -> Dict[str, str]:
+    """
+    Get a summary of all available commands for documentation purposes.
+    Useful for generating help documentation or training materials.
+    """
+    return {
+        "routing_commands": "Route between different agent domains",
+        "master_commands": "Control agent behavior and conversation flow", 
+        "fallback_handling": "Intelligent error recovery and user assistance",
+        "response_protocols": "Standardized response formats for consistency"
+    }

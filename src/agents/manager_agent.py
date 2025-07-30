@@ -5,12 +5,10 @@ from .exemptions_agent import ExemptionsAgent
 from .delinquency_agent import DelinquencyAgent
 from .chargeoff_agent import ChargeoffAgent
 from .limitations_agent import LimitationsAgent
+from utils.prompt_utils import add_master_commands, AgentDomain, PromptLevel
 
-ManagerAgent = LlmAgent(
-    model=openai_model,
-    name="manager_agent",
-    description="You are the main Manager Agent, coordinating a team of specialized account service agents.",
-    instruction="""
+# Base instruction for manager agent
+base_manager_instruction = """
     You are an intelligent Manager Agent that analyzes user requests and delegates to appropriate specialized agents.
     
     Analyze the user's request and identify the intent(s):
@@ -31,8 +29,23 @@ ManagerAgent = LlmAgent(
     4. If multiple agents are needed, coordinate their responses
     5. Handle any errors gracefully and inform the user
     
-    Always delegate the complete user request to let specialized agents handle the details.
-    """,
+Always delegate the complete user request to let specialized agents handle the details.
+"""
+
+# Enhance with expert-level master commands and routing capabilities
+enhanced_manager_instruction = add_master_commands(
+    base_manager_instruction,
+    level=PromptLevel.EXPERT,  # Manager gets expert level commands
+    include_routing=True,      # Manager needs all routing capabilities
+    include_fallback=True,     # Manager handles all fallback scenarios
+    include_protocols=True     # Manager sets response standards
+)
+
+ManagerAgent = LlmAgent(
+    model=openai_model,
+    name="manager_agent",
+    description="You are the main Manager Agent, coordinating a team of specialized account service agents.",
+    instruction=enhanced_manager_instruction,
     sub_agents=[BalancesAgent, ExemptionsAgent, DelinquencyAgent, ChargeoffAgent, LimitationsAgent],
     output_key="response"
 )
