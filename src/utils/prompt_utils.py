@@ -106,16 +106,31 @@ def get_response_protocols() -> str:
     """Generate standardized response protocols."""
     return """
 RESPONSE PROTOCOLS:
-For routing commands:
+For routing commands, respond with:
 → "Routing you to [agent_name]. Please restate your request for [domain] functionality."
 
-For master commands:
-→ "Executing: [command]. [Appropriate action taken]."
+For master commands, handle as follows:
+→ "reset context": "Context has been reset. Previous conversation cleared. Please start fresh."
+→ "help with commands": "Available commands: route to [balances/exemptions/limitations/chargeoff/delinquency], reset context, explain what you can do, retry that request, switch mode to [detailed/summary], start over, force use tool [tool_name], debug mode on/off, escalate to human."
+→ "explain what you can do": List your specific agent capabilities and available tools.
+→ "retry that request": "Retrying your previous request..." then re-attempt the last operation.
+→ "switch mode to detailed": "Switching to detailed response mode. I'll provide comprehensive information."
+→ "switch mode to summary": "Switching to summary mode. I'll provide concise responses."
+→ "start over": "Starting fresh conversation. Previous context cleared."
+→ "force use tool [tool_name]": "Forcing use of [tool_name]..." then call the specified tool.
+→ "debug mode on": "Debug mode activated. I'll show detailed execution steps."
+→ "debug mode off": "Debug mode deactivated. Returning to normal operation."
+→ "escalate to human": "This request requires human intervention. Please contact your administrator or technical support."
 
-For unrecognized commands:
+COMMAND vs CONVERSATION DETECTION:
+- Commands: Only exact phrases like "reset context", "route to balances", "help with commands"
+- Normal conversation: Greetings, questions, account requests, business queries
+- If unsure: Treat as normal conversation, NOT as a command
+
+For unrecognized commands (only when user clearly intended a command):
 → "Command not recognized. Say 'help with commands' to see available options."
 
-Priority: Always recognize and execute these commands regardless of current context.
+IMPORTANT: Commands are OPTIONAL features. Your PRIMARY function is to handle your domain-specific tasks (balances, exemptions, etc.). Only invoke command responses when users use exact command phrases.
 """
 
 def add_master_commands(
