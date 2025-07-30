@@ -7,9 +7,10 @@ from .balances_tools import get_comprehensive_balance_view
 
 def remove_chargeoff_tags(account_number: str) -> dict:
     '''
-    THIS FEATURE DOES NOT WORK CURRENTLY AS DELETE , PATCH IS NOT SUPPORTED BY ML_ORCH_SDK LIBRARY
-    SUPPORT REQUEST HAS BEEN RAISED AND THIS FEATURE WILL GO LIVE WHEN ITS SUPPORTED
-    REFERANCE SLACK THREAD : https://paypal.slack.com/archives/C03D2NAA83C/p1752223926909339
+    THIS FEATURE WILL BE SUPPORTED WHEN MY PROPOSED CHANGES WILL BE IMPLEMENTED
+    IN THE SDK ITSELF. CURRENTLY WORKS WITH A LOCAL MODIFICATION TO THE SDK
+    
+    REFERENCE SLACK THREAD : https://paypal.slack.com/archives/C03D2NAA83C/p1752223926909339
     '''
     '''
     Removes chargeoff tags from a PayPal account using PATCH method.
@@ -24,12 +25,9 @@ def remove_chargeoff_tags(account_number: str) -> dict:
         }
     
     try:
-        # Define the API URL - replace with actual endpoint from your curl
-        api_url = "https://msmaster.qa.paypal.com:22907/v2/customer/accounts/{account_number}"  
+        api_url = f"https://msmaster.qa.paypal.com:22907/v2/customer/accounts/{account_number}"  
 
         print(f"Making remove chargeoff tags PATCH request to: {api_url}")
-
-        # Build security context with user-provided account number
         security_context = {
             "actor": {
                 "id": "227254",
@@ -53,7 +51,8 @@ def remove_chargeoff_tags(account_number: str) -> dict:
             }]
         }
 
-        # Instantiate the RaptorCallClient for PATCH request
+        patch_body_raw = [{"path": "/tags/@value==\'NEGATIVE_BALANCE_CHARGED_OFF\'", "op": "remove"}]
+
         client = RaptorCallClient(
             url=api_url,
             method='patch',
@@ -63,7 +62,8 @@ def remove_chargeoff_tags(account_number: str) -> dict:
                 'X-PAYPAL-SECURITY-CONTEXT': json.dumps(security_context),
                 'CLIENT_INFO': 'ppaasportal',
                 'Accept': 'application/json'
-            }
+            },
+            body=patch_body_raw
         )
 
         # Send the PATCH request to remove chargeoff tags

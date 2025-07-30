@@ -200,10 +200,12 @@ def add_account_limitation(account_number: str, request_body: str) -> dict:
 def delete_account_limitation(account_number: str, limitation_id: str, memo: str = "") -> dict:
 
     '''
-    THIS FEATURE DOES NOT WORK CURRENTLY AS DELETE , PATCH IS NOT SUPPORTED BY ML_ORCH_SDK LIBRARY
-    SUPPORT REQUEST HAS BEEN RAISED AND THIS FEATURE WILL GO LIVE WHEN ITS SUPPORTED
-    REFERANCE SLACK THREAD : https://paypal.slack.com/archives/C03D2NAA83C/p1752223926909339
+    THIS FEATURE WILL BE SUPPORTED WHEN MY PROPOSED CHANGES WILL BE IMPLEMENTED
+    IN THE SDK ITSELF. CURRENTLY WORKS WITH A LOCAL MODIFICATION TO THE SDK
+    
+    REFERENCE SLACK THREAD : https://paypal.slack.com/archives/C03D2NAA83C/p1752223926909339
     '''
+
     '''
     Deletes a specific limitation from an account with memo explaining the reason.
     '''
@@ -211,7 +213,6 @@ def delete_account_limitation(account_number: str, limitation_id: str, memo: str
     print(f"Deleting limitation ID: {limitation_id}")
     print(f"Memo: {memo}")
     
-    # Basic input validation
     if not account_number or not account_number.strip():
         return {
             "status": "error",
@@ -228,14 +229,12 @@ def delete_account_limitation(account_number: str, limitation_id: str, memo: str
         # Define the API URL for deleting limitations
         api_url = f"https://msmaster.qa.paypal.com:20541/v2/risk/limitations/{limitation_id}"
         
-        # Prepare headers matching the cURL format
         headers = {
             'CORRELATION-ID': 'b1d1f06c7246c',
             'X-PAYPAL-SECURITY-CONTEXT': f'{{"actor": {{"id": "123", "user_type": "ADMIN"}}, "subjects": [{{"subject": {{"account_number": "{account_number}"}}}}]}}',
             'Content-Type': 'application/json'
         }
         
-        # Prepare the payload with memo
         payload = {
             "memo": memo if memo else "Lifting Limitation as part of case review"
         }
