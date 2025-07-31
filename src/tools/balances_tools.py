@@ -262,3 +262,146 @@ def get_comprehensive_balance_view(account_number: str) -> dict:
             "error_message": f"Failed to generate comprehensive balance view: {e}",
             "error_details": error_details
         }
+
+def convert_currency(input_currency: str, input_amount: str, target_currency: str, account_number: str = "4791822411484502953", conversion_reason: str = "FX_ON_BALANCE_TRANSFER") -> dict:
+    '''
+    Converts currency amounts using PayPal's exchange rate API.
+    
+    Args:
+        input_currency: Source currency code (e.g., "GBP", "USD", "EUR")
+        input_amount: Amount to convert (e.g., "200", "150.50", "-100")
+        target_currency: Target currency code (e.g., "USD", "EUR", "GBP")
+        account_number: Account number for context (defaults to example account)
+        conversion_reason: Conversion reason code (defaults to "FX_ON_BALANCE_TRANSFER")
+                          Valid values:
+                          - WITHDRAW: Currency conversion reason
+                          - FX_ON_SENDER: For purchasing goods/services
+                          - FX_ON_RECEIVER: For receiving funds
+                          - FX_ON_EXISTING_RATE: Using previous rate
+                          - FX_ON_BALANCE_TRANSFER: For balance transfer (default)
+                          - NON_TRANSACTION_FX: For non-transaction purposes
+                          - MARKET_RATE_FX: Customer rate without fee
+    
+    Returns:
+        dict: API response with conversion details or error information
+    '''
+    print(f"--- Tool: convert_currency called ---")
+    print(f"Converting {input_amount} {input_currency} to {target_currency} (reason: {conversion_reason})")
+    
+    # Basic input validation
+    if not input_currency or not input_amount or not target_currency:
+        return {
+            "status": "error",
+            "error_message": "All fields are required: input_currency, input_amount, target_currency"
+        }
+    
+    # Validate conversion reason
+    valid_reasons = [
+        "WITHDRAW", "FX_ON_SENDER", "FX_ON_RECEIVER", "FX_ON_EXISTING_RATE", 
+        "FX_ON_BALANCE_TRANSFER", "NON_TRANSACTION_FX", "MARKET_RATE_FX"
+    ]
+    if conversion_reason not in valid_reasons:
+        return {
+            "status": "error",
+            "error_message": f"Invalid conversion_reason. Valid values: {', '.join(valid_reasons)}"
+        }
+    
+    if input_currency == target_currency:
+        return {
+            "status": "success",
+            "message": "Source and target currencies are the same",
+            "converted_amount": {
+                "currency_code": target_currency,
+                "value": input_amount
+            },
+            "exchange_rate": "1.0"
+        }
+    
+    try:
+        # Determine trade_type based on amount sign
+        amount_value = float(input_amount)
+        trade_type = "BUY" if amount_value < 0 else "SELL"
+        absolute_amount = str(abs(amount_value))
+        
+        print(f"Amount: {amount_value}, Trade Type: {trade_type}, Absolute Amount: {absolute_amount}")
+        
+        # API endpoint
+        api_url = "https://msmaster.qa.paypal.com:14828/v2/pricing/exchange-currency"
+        
+        # Security context
+        security_context = {
+            "actor": {
+                "account_number": "5078560537880629119",
+                "auth_claims": ["CLIENT_ID", "CLIENT_SECRET"]
+            },
+            "scopes": ["https://uri.paypal.com/services/pricing/exchange-currency/read"],
+            "subjects": [{
+                "subject": {
+                    "account_number": "5078560537880629119",
+                    "auth_claims": ["CLIENT_ID", "CLIENT_SECRET"],
+                    "auth_state": "LOGGEDIN"
+                }
+            }]
+        }
+        
+        # Request payload
+        payload = {
+            "amount": {
+                "currency_code": input_currency.upper(),
+                "value": absolute_amount
+            },
+            "target_currency_code": target_currency.upper(),
+            "direction": "BACKWARD",
+            "user_profile": {
+                "account_number": account_number,
+                "account_type": "PERSONAL",
+                "legal_country_code": "US"
+            },
+            "conversion_reason": conversion_reason,
+            "conversion_rate_type": "CUSTOMER",
+            "trade_type": trade_type
+        }
+        
+        print(f"Making currency conversion API request...")
+        
+        # Use RaptorCallClient for secure API call
+        client = RaptorCallClient(
+            url=api_url,
+            method='post',
+            headers={
+                'X-PAYPAL-SECURITY-CONTEXT': json.dumps(security_context),
+                'Authorization': 'Bearer access_token6V7rbVwmlM1gFZKW_8QtzWXqpcwQ6T5vhEGYNJDAAdn3paCgRpdeMdVYmWzgbKSsECednupJ3Zx5Xd-g',
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            },
+            body=payload
+        )
+        
+        response_data = client.send_request()
+        print(f"Currency conversion API call successful")
+        
+        return {
+            "status": "success",
+            "input_amount": f"{input_amount} {input_currency}",
+            "target_currency": target_currency,
+            "conversion_reason": conversion_reason,
+            "trade_type": trade_type,
+            "conversion_data": response_data
+        }
+        
+    except Exception as e:
+        error_details = {
+            "exception_type": type(e).__name__,
+            "exception_message": str(e)
+        }
+        
+        print(f"Currency conversion API call failed: {type(e).__name__}")
+        logging.exception(f"convert_currency failed for {input_amount} {input_currency} to {target_currency}")
+        
+        return {
+            "status": "error",
+            "error_message": f"Currency conversion failed: {e}",
+            "error_details": error_details,
+            "input_amount": f"{input_amount} {input_currency}",
+            "target_currency": target_currency
+        }
