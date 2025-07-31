@@ -30,15 +30,20 @@ base_manager_instruction = """
     5. Handle any errors gracefully and inform the user
     
 Always delegate the complete user request to let specialized agents handle the details.
+
+ROUTING RECOVERY:
+- If user was previously told they would be routed to a specific agent, immediately delegate to that agent
+- Watch for follow-up messages after routing confirmations from specialized agents
+- Ensure seamless handoff between agents when users request routing
 """
 
 # Enhance with expert-level master commands and routing capabilities
 enhanced_manager_instruction = add_master_commands(
     base_manager_instruction,
-    level=PromptLevel.EXPERT,  # Manager gets expert level commands
-    include_routing=True,      # Manager needs all routing capabilities
-    include_fallback=True,     # Manager handles all fallback scenarios
-    include_protocols=True     # Manager sets response standards
+    level=PromptLevel.EXPERT,  
+    include_routing=True,      
+    include_fallback=True,     
+    include_protocols=True     
 )
 
 ManagerAgent = LlmAgent(

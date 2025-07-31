@@ -106,8 +106,14 @@ def get_response_protocols() -> str:
     """Generate standardized response protocols."""
     return """
 RESPONSE PROTOCOLS:
-For routing commands, respond with:
-→ "Routing you to [agent_name]. Please restate your request for [domain] functionality."
+For routing commands, use delegation pattern:
+→ When user says "route to [agent]", respond: "I'll transfer you to the [agent] agent now. Please restate your request in the next message and it will be handled by the appropriate agent."
+
+ROUTING DELEGATION PROTOCOL:
+- Acknowledge the routing request
+- Inform user they need to restate their request  
+- The system will automatically route the next message to the correct agent
+- Do NOT attempt to handle the target domain's functionality yourself
 
 For master commands, handle as follows:
 → "reset context": "Context has been reset. Previous conversation cleared. Please start fresh."
@@ -171,19 +177,15 @@ def add_master_commands(
     components.append("\n" + "="*60)
     components.append("ADVANCED AGENT COMMAND INTERFACE")
     components.append("="*60)
-    
-    # Add routing if requested
+
     if include_routing:
         components.append(get_routing_commands(exclude_domains))
     
-    # Add master commands
     components.append(get_master_commands(level))
     
-    # Add fallback handling if requested
     if include_fallback:
         components.append(get_fallback_handling())
     
-    # Add response protocols if requested
     if include_protocols:
         components.append(get_response_protocols())
     

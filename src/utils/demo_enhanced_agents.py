@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
 Demo Script: Enhanced AI Agent System with Master Commands
-Show off your enterprise-grade prompt engineering to management!
 """
 
 from prompt_utils import (
