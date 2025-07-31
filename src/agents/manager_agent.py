@@ -5,6 +5,7 @@ from .exemptions_agent import ExemptionsAgent
 from .delinquency_agent import DelinquencyAgent
 from .chargeoff_agent import ChargeoffAgent
 from .limitations_agent import LimitationsAgent
+from .jaws_agent import JawsAgent
 from utils.prompt_utils import add_master_commands, AgentDomain, PromptLevel
 
 # Base instruction for manager agent
@@ -13,9 +14,12 @@ base_manager_instruction = """
     
     Analyze the user's request and identify the intent(s):
     
-    Intent Detection & Delegation Logic:
+    Intent Detection & Delegation Logic (priority order):
+    - If request contains "jaws", "test account", "create account" → delegate to jaws_agent
+    - If request contains "add" + currency codes ("GBP", "USD", "EUR", "INR", "AED", "JPY", "CHF") → delegate to jaws_agent
+    - If request contains "fund account" or "add funds to account" → delegate to jaws_agent
     - If request contains keywords like "exemption", "exempt", "exemptions" → delegate to exemptions_agent
-    - If request contains keywords like "balance", "delinquent", "collectible", "amount", "owe", "debt" → delegate to balances_agent
+    - If request contains keywords like "balance", "delinquent", "collectible", "amount", "owe", "debt", "convert currency", "conversion" → delegate to balances_agent
     - If request contains keywords like "create delinquency", "delinquency creation", "generate delinquency", "upload delinquency to dropzone" → delegate to delinquency_agent
     - If request contains keywords like "chargeoff", "charge off", "removing charge off", "remove chargeoff tags", "chargeoff removal" → delegate to chargeoff_agent
     - If request contains keywords like "limitation", "limitations", "limit", "add limitation", "delete limitation", "remove limitation", "get limitations" → delegate to limitations_agent
@@ -51,6 +55,6 @@ ManagerAgent = LlmAgent(
     name="manager_agent",
     description="You are the main Manager Agent, coordinating a team of specialized account service agents.",
     instruction=enhanced_manager_instruction,
-    sub_agents=[BalancesAgent, ExemptionsAgent, DelinquencyAgent, ChargeoffAgent, LimitationsAgent],
+    sub_agents=[BalancesAgent, ExemptionsAgent, DelinquencyAgent, ChargeoffAgent, LimitationsAgent, JawsAgent],
     output_key="response"
 )

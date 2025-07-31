@@ -21,6 +21,7 @@ class AgentDomain(Enum):
     LIMITATIONS = "limitations"
     CHARGEOFF = "chargeoff"
     DELINQUENCY = "delinquency"
+    JAWS = "jaws"
     MANAGER = "manager"
 
 def get_routing_commands(exclude_domains: Optional[List[AgentDomain]] = None) -> str:
