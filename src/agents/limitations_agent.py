@@ -1,16 +1,14 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
 from tools.limitations_tools import get_all_account_limitations, get_active_account_limitations, add_account_limitation, delete_account_limitation, generate_limitation_body
+from utils.prompt_utils import add_master_commands, AgentDomain, PromptLevel
 
 limitations_description = """
 Agent that handles account limitations: get, add, and delete operations.
 """
 
-LimitationsAgent = LlmAgent(
-    model=openai_model,
-    name="limitations_agent",
-    description=limitations_description,
-    instruction="""
+# Base instruction for limitations agent
+base_limitations_instruction = """
     You help users manage account limitations. You can handle three main operations:
     
     1. GET LIMITATIONS: When a user asks to see/get/fetch limitations for an account:
@@ -50,8 +48,21 @@ LimitationsAgent = LlmAgent(
     - Started: [limitation_status.limited_time or create_time]
     - ID: [id] (for reference in delete operations)
     
-    IMPORTANT: For ADD and DELETE operations, you MUST get current limitations first, then perform the requested operation.
-    """,
+IMPORTANT: For ADD and DELETE operations, you MUST get current limitations first, then perform the requested operation.
+"""
+
+# Enhance with master commands and routing capabilities
+enhanced_limitations_instruction = add_master_commands(
+    base_limitations_instruction,
+    level=PromptLevel.ADVANCED,
+    exclude_domains=[AgentDomain.LIMITATIONS]  # Don't route to self
+)
+
+LimitationsAgent = LlmAgent(
+    model=openai_model,
+    name="limitations_agent",
+    description=limitations_description,
+    instruction=enhanced_limitations_instruction,
     tools=[get_all_account_limitations, get_active_account_limitations, generate_limitation_body, add_account_limitation, delete_account_limitation],
     output_key="response"
 )

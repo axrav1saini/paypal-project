@@ -1,16 +1,14 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
 from tools.chargeoff_tools import remove_chargeoff_tags, analyze_chargeoff_eligibility
+from utils.prompt_utils import add_master_commands, AgentDomain, PromptLevel
 
 chargeoff_description = """
 Agent that handles chargeoff operations including tag removal and eligibility analysis for PayPal accounts.
 """
 
-ChargeoffAgent = LlmAgent(
-    model=openai_model,
-    name="chargeoff_agent",
-    description=chargeoff_description,
-    instruction="""
+# Base instruction for chargeoff agent
+base_chargeoff_instruction = """
     You help users with chargeoff operations including analysis and tag removal for PayPal accounts.
     
     When a user requests chargeoff-related operations:
@@ -43,8 +41,21 @@ ChargeoffAgent = LlmAgent(
        - Always confirm the account number before proceeding
        - Explain the action being taken clearly
     
-    Present all information in a clear, organized format and always prioritize user confirmation for sensitive operations.
-    """,
+Present all information in a clear, organized format and always prioritize user confirmation for sensitive operations.
+"""
+
+# Enhance with master commands and routing capabilities
+enhanced_chargeoff_instruction = add_master_commands(
+    base_chargeoff_instruction,
+    level=PromptLevel.ADVANCED,
+    exclude_domains=[AgentDomain.CHARGEOFF]  # Don't route to self
+)
+
+ChargeoffAgent = LlmAgent(
+    model=openai_model,
+    name="chargeoff_agent",
+    description=chargeoff_description,
+    instruction=enhanced_chargeoff_instruction,
     tools=[remove_chargeoff_tags, analyze_chargeoff_eligibility],
     output_key="response"
 )

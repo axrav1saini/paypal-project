@@ -5,12 +5,10 @@ from .exemptions_agent import ExemptionsAgent
 from .delinquency_agent import DelinquencyAgent
 from .chargeoff_agent import ChargeoffAgent
 from .limitations_agent import LimitationsAgent
+from utils.prompt_utils import add_master_commands, AgentDomain, PromptLevel
 
-ManagerAgent = LlmAgent(
-    model=openai_model,
-    name="manager_agent",
-    description="You are the main Manager Agent, coordinating a team of specialized account service agents.",
-    instruction="""
+# Base instruction for manager agent
+base_manager_instruction = """
     You are an intelligent Manager Agent that analyzes user requests and delegates to appropriate specialized agents.
     
     Analyze the user's request and identify the intent(s):
@@ -31,8 +29,28 @@ ManagerAgent = LlmAgent(
     4. If multiple agents are needed, coordinate their responses
     5. Handle any errors gracefully and inform the user
     
-    Always delegate the complete user request to let specialized agents handle the details.
-    """,
+Always delegate the complete user request to let specialized agents handle the details.
+
+ROUTING RECOVERY:
+- If user was previously told they would be routed to a specific agent, immediately delegate to that agent
+- Watch for follow-up messages after routing confirmations from specialized agents
+- Ensure seamless handoff between agents when users request routing
+"""
+
+# Enhance with expert-level master commands and routing capabilities
+enhanced_manager_instruction = add_master_commands(
+    base_manager_instruction,
+    level=PromptLevel.EXPERT,  
+    include_routing=True,      
+    include_fallback=True,     
+    include_protocols=True     
+)
+
+ManagerAgent = LlmAgent(
+    model=openai_model,
+    name="manager_agent",
+    description="You are the main Manager Agent, coordinating a team of specialized account service agents.",
+    instruction=enhanced_manager_instruction,
     sub_agents=[BalancesAgent, ExemptionsAgent, DelinquencyAgent, ChargeoffAgent, LimitationsAgent],
     output_key="response"
 )

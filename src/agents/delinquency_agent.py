@@ -1,16 +1,14 @@
 from google.adk.agents import LlmAgent
 from mymodel import openai_model
 from tools.delinquency_tools import create_delinquency_service, fetch_active_delinquencies
+from utils.prompt_utils import add_master_commands, AgentDomain, PromptLevel
 
 delinquency_description = """
 Agent that handles delinquency creation and searching for accounts.
 """
 
-DelinquencyAgent = LlmAgent(
-    model=openai_model,
-    name="delinquency_agent",
-    description=delinquency_description,
-    instruction="""
+# Base instruction for delinquency agent
+base_delinquency_instruction = """
     You help users create delinquency records and search for active delinquencies on accounts. 
 
     For delinquency creation requests:
@@ -44,8 +42,21 @@ DelinquencyAgent = LlmAgent(
     - Status of the operation
     - Any additional processing information
     
-    Always use the appropriate tool based on the user's request and respond in a natural, conversational way.
-    """,
+Always use the appropriate tool based on the user's request and respond in a natural, conversational way.
+"""
+
+# Enhance with master commands and routing capabilities
+enhanced_delinquency_instruction = add_master_commands(
+    base_delinquency_instruction,
+    level=PromptLevel.ADVANCED,
+    exclude_domains=[AgentDomain.DELINQUENCY]  # Don't route to self
+)
+
+DelinquencyAgent = LlmAgent(
+    model=openai_model,
+    name="delinquency_agent",
+    description=delinquency_description,
+    instruction=enhanced_delinquency_instruction,
     tools=[create_delinquency_service, fetch_active_delinquencies],
     output_key="response"
 )
