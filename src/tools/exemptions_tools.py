@@ -292,7 +292,7 @@ def query_exemptions_by_criteria(level: str = "", entity_type: str = "", search_
         # Search in exemption name
         if search_term and search_term.upper() not in exemption_name:
             match = False
-        
+
         if match:
             matching_exemptions.append({
                 "name": exemption_name,
