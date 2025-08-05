@@ -257,6 +257,123 @@ def get_exemption_info(exemption_name: str) -> dict:
         "message": f"Found {level} exemption: {exemption_name_upper}"
     }
 
+def query_exemptions_by_criteria(level: str = "", entity_type: str = "", search_term: str = "") -> dict:
+    '''
+    Queries exemptions by various criteria like level, entity type, or search term.
+    
+    Args:
+        level: Filter by exemption level (account_level, product_level, delinquency_level)
+        entity_type: Filter by applicable entity type (PRODUCT, DEBTOR_TENANT_ACCOUNT, DELINQUENCY)
+        search_term: Search in exemption names (partial matching)
+    
+    Returns:
+        Dictionary with matching exemptions and their details
+    '''
+    print(f"--- Tool: query_exemptions_by_criteria called ---")
+    print(f"Level filter: {level}, Entity type filter: {entity_type}, Search term: {search_term}")
+    
+    matching_exemptions = []
+    
+    for exemption_name, exemption_data in COLLECTION_EXEMPTIONS.items():
+        # Skip duplicate entries (like ASSIGNED_TO_DMC alias)
+        if exemption_name == "ASSIGNED_TO_DMC":
+            continue
+            
+        match = True
+        
+        # Filter by level
+        if level and exemption_data["level"] != level:
+            match = False
+        
+        # Filter by entity type
+        if entity_type and exemption_data["applicable_entity_type"] != entity_type:
+            match = False
+        
+        # Search in exemption name
+        if search_term and search_term.upper() not in exemption_name:
+            match = False
+        
+        if match:
+            matching_exemptions.append({
+                "name": exemption_name,
+                "id": exemption_data["id"],
+                "level": exemption_data["level"],
+                "entity_type": exemption_data["applicable_entity_type"],
+                "enum_name": exemption_data["enum_name"]
+            })
+    
+    # Sort by ID for consistent ordering
+    matching_exemptions.sort(key=lambda x: int(x["id"]))
+    
+    # Group by level for better presentation
+    grouped_by_level = {}
+    for exemption in matching_exemptions:
+        level_key = exemption["level"]
+        if level_key not in grouped_by_level:
+            grouped_by_level[level_key] = []
+        grouped_by_level[level_key].append(exemption)
+    
+    # Create summary statistics
+    total_count = len(matching_exemptions)
+    level_counts = {level: len(exemptions) for level, exemptions in grouped_by_level.items()}
+    
+    return {
+        "status": "success",
+        "total_exemptions": total_count,
+        "level_counts": level_counts,
+        "exemptions_by_level": grouped_by_level,
+        "all_exemptions": matching_exemptions,
+        "filters_applied": {
+            "level": level or "all",
+            "entity_type": entity_type or "all", 
+            "search_term": search_term or "none"
+        },
+        "message": f"Found {total_count} exemptions matching the criteria"
+    }
+
+def list_all_exemption_levels() -> dict:
+    '''
+    Returns all available exemption levels and their counts.
+    '''
+    print(f"--- Tool: list_all_exemption_levels called ---")
+    
+    levels = {}
+    
+    for exemption_name, exemption_data in COLLECTION_EXEMPTIONS.items():
+        # Skip duplicate entries
+        if exemption_name == "ASSIGNED_TO_DMC":
+            continue
+            
+        level = exemption_data["level"]
+        if level not in levels:
+            levels[level] = {
+                "count": 0,
+                "exemptions": [],
+                "entity_types": set()
+            }
+        
+        levels[level]["count"] += 1
+        levels[level]["exemptions"].append({
+            "name": exemption_name,
+            "id": exemption_data["id"],
+            "enum_name": exemption_data["enum_name"]
+        })
+        levels[level]["entity_types"].add(exemption_data["applicable_entity_type"])
+    
+    # Convert sets to lists for JSON serialization
+    for level_data in levels.values():
+        level_data["entity_types"] = list(level_data["entity_types"])
+        # Sort exemptions by ID
+        level_data["exemptions"].sort(key=lambda x: int(x["id"]))
+    
+    return {
+        "status": "success",
+        "available_levels": list(levels.keys()),
+        "level_details": levels,
+        "total_exemptions": sum(data["count"] for data in levels.values()),
+        "message": "Retrieved all exemption levels and their details"
+    }
+
 def generate_account_level_exemption_body(exemption_name: str, claim_verification_state: str, account_number: str) -> dict:
     '''
     Generates request body for account level exemption.
@@ -883,14 +1000,25 @@ def generate_exemption_update_body(
         "message": f"Update request body generated for {exemption_name}"
     }
 
-def update_exemption(exemption_id: str, exemption_data: dict, account_number: str) -> dict:
+def update_exemption(
+    exemption_id: str,
+    start_date: str = "",
+    end_date: str = "",
+    claim_verification_state: str = "",
+    status: str = "",
+    teammate_updated: str = ""
+) -> dict:
     '''
     Updates an exemption using PUT request to collections exemptions API.
+    First fetches existing exemption details to get name and account info.
     
     Args:
         exemption_id: The ID of the exemption to update
-        exemption_data: Dictionary containing exemption update data
-        account_number: Account number for security context
+        start_date: Optional start date (defaults to today)
+        end_date: Optional end date (defaults to 30 days from today)
+        claim_verification_state: Optional verification state (defaults to PENDING)
+        status: Optional status (defaults to INACTIVE)
+        teammate_updated: Optional teammate name (defaults to collections-chatbot)
     
     Returns:
         Dictionary with status and response data
@@ -904,17 +1032,56 @@ def update_exemption(exemption_id: str, exemption_data: dict, account_number: st
             "error_message": "Exemption ID is required and cannot be empty."
         }
     
-    if not exemption_data:
+    # First, fetch existing exemption details
+    print(f"Fetching existing exemption details for ID: {exemption_id}")
+    exemption_details = get_exemption_by_id(exemption_id)
+    
+    if exemption_details.get("status") != "success":
         return {
             "status": "error",
-            "error_message": "Exemption data is required and cannot be empty."
+            "error_message": f"Failed to fetch exemption details: {exemption_details.get('error_message')}",
+            "error_details": exemption_details
         }
     
-    if not account_number or not account_number.strip():
+    # Extract exemption data from the response
+    exemption_data = exemption_details.get("data", {})
+    exemption_type = exemption_data.get("type", {})
+    applied_to_entity = exemption_data.get("applied_to_entity", {})
+    
+    # Extract exemption name and account number from the response
+    exemption_name = exemption_type.get("name", "")
+    account_number = applied_to_entity.get("account_number", "")
+    
+    if not exemption_name:
         return {
             "status": "error",
-            "error_message": "Account number is required and cannot be empty."
+            "error_message": "Could not extract exemption name from existing exemption data"
         }
+    
+    if not account_number:
+        return {
+            "status": "error", 
+            "error_message": "Could not extract account number from existing exemption data"
+        }
+    
+    print(f"Extracted exemption name: {exemption_name}, account number: {account_number}")
+    
+    # Generate request body using the dedicated function
+    body_result = generate_exemption_update_body(
+        exemption_name=exemption_name,
+        exemption_id=exemption_id,
+        account_number=account_number,
+        start_date=start_date,
+        end_date=end_date,
+        claim_verification_state=claim_verification_state,
+        status=status,
+        teammate_updated=teammate_updated
+    )
+    
+    if body_result.get("status") != "success":
+        return body_result
+    
+    exemption_data = body_result.get("request_body")
     
     try:
         api_url = f"https://msmaster.qa.paypal.com:32526/v1/collections/exemptions/{exemption_id}"
@@ -982,3 +1149,4 @@ def update_exemption(exemption_id: str, exemption_data: dict, account_number: st
             "exemption_id": exemption_id,
             "operation": "update_exemption"
         }
+

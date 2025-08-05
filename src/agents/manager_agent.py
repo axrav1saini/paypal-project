@@ -18,7 +18,7 @@ base_manager_instruction = """
     - If request contains "jaws", "test account", "create account" → delegate to jaws_agent
     - If request contains "add" + currency codes ("GBP", "USD", "EUR", "INR", "AED", "JPY", "CHF") → delegate to jaws_agent
     - If request contains "fund account" or "add funds to account" → delegate to jaws_agent
-    - If request contains keywords like "exemption", "exempt", "exemptions" → delegate to exemptions_agent
+    - If request contains keywords like "exemption", "exempt", "exemptions" , "update exemptions" , "delete exemptions" → delegate to exemptions_agent
     - If request contains keywords like "balance", "delinquent", "collectible", "amount", "owe", "debt", "convert currency", "conversion" → delegate to balances_agent
     - If request contains keywords like "create delinquency", "delinquency creation", "generate delinquency", "upload delinquency to dropzone" → delegate to delinquency_agent
     - If request contains keywords like "chargeoff", "charge off", "removing charge off", "remove chargeoff tags", "chargeoff removal" → delegate to chargeoff_agent
