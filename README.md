@@ -16,6 +16,8 @@ A multi-agent chatbot system built with Google Agentic Development Kit (ADK) for
    git clone <repository-url>
    cd collections-chatbot
    ```
+   
+   **Note**: The repository contains a complete `src` folder with all agents, tools, and utilities. No additional project initialization is required.
 
 2. **Create virtual environment**
    ```bash
@@ -34,26 +36,45 @@ A multi-agent chatbot system built with Google Agentic Development Kit (ADK) for
    .venv\Scripts\Activate.ps1
    ```
 
-4. **Install dependencies**
+4. **Install core dependencies**
    ```bash
-   pip install google-adk python-dotenv requests
-   pip install ml_orch_sdk -i https://artifactory.paypalcorp.com/artifactory/api/pypi/paypal-python-all/simple
+   pip install google-adk
    ```
+   
+   **Troubleshooting**: If you encounter issues with RSA package installation during `pip install google-adk`, refer to this Slack thread for solutions:
+   - [RSA Package Installation Fix](https://paypal.slack.com/archives/C08EMFZN2QZ/p1747939286588139)
+   
+   For detailed Google ADK installation instructions, see:
+   - [ADK Installation Guide](https://google.github.io/adk-docs/get-started/installation/)
+   - [ADK Quick Start](https://google.github.io/adk-docs/get-started/quickstart/)
 
-5. **Verify installation (optional)**
+5. **Install ML-Orch-SDK (PayPal Internal)**
+   Install the specific version required for this project:
+   ```bash
+   pip install ml_orch_sdk -i https://artifactory.paypalcorp.com/artifactory/api/pypi/paypal-python-all/simple 
+
+   pip install ml_orch_sdk==0.4.5 -i https://artifactory.paypalcorp.com/artifactory/api/pypi/paypal-python-all/simple
+
+   (0.4.5 is the sdk version used while developing this project)
+   ```
+   
+   **Note**: ML-Orch-SDK is PayPal's internal SDK for sending raptor call requests in this project. Version 0.4.5 is the version of the sdk used while developing this project.
+
+6. **Verify installation (optional)**
    ```bash
    pip show google-adk
+   pip show ml_orch_sdk
    ```
 
-6. **Set up environment variables**
+7. **Set up environment variables**
    Create a `.env` file in the root directory and add your credentials:
    ```bash
    API_KEY=your_api_key_here
    USERNAME=your_username
    PASSWORD=your_password
    ```
-
-7. **Run the chatbot**
+   
+8. **Run the chatbot**
    
    **Option 1: CLI Mode (Direct Python)**
    ```bash
@@ -99,33 +120,7 @@ Interact with the chatbot using natural language for:
 
 ## Prompt Guide
 
-For effective interaction with the chatbot, refer to [PROMPTS.md](PROMPTS.md) which includes:
+For effective interaction with the chatbot and use-case coverage , refer to [PROMPTS.md](PROMPTS.md)
 
-### Quick Examples
-- **Account Balance**: "What is the balance for account 12345?"
-- **Currency Conversion**: "Convert 1000 USD to EUR for account 12345"
-- **Exemptions**: "Show me all exemptions for account 12345"
-- **Test Account**: "Create a test account with USD currency in US"
-
-### Agent Routing
-Use explicit routing for complex workflows:
-```
-route to balances
-Show me comprehensive balance view for account 12345
-```
-
-### Best Practices
-- Be specific with account numbers
-- Use exact currency codes (USD, EUR, GBP, etc.)
-- Request confirmation before making changes
-- Break complex tasks into simple requests
-
-See [PROMPTS.md](PROMPTS.md) for comprehensive prompting guidelines and examples.
-
-## Known Issues and Error Handling
-
-- Context switching between multiple queries may require repeating prompts
-- Agent routing currently goes through manager agent for intent identification
-- Avoid rapid context switching between different agent types
 
 *Note: Agent functionality is actively being developed and improved.*
