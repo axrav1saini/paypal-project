@@ -141,7 +141,12 @@ def create_test_account(primary_currency: str, country_code: str, initial_funds:
         print(f"JAWS test account creation API call successful")
         
         # Extract account number from response
-        account_number = response_data.get('accountNumber', 'Not found')
+        if isinstance(response_data, dict):
+            account_number = response_data.get('accountNumber', 'Not found')
+            account_type = response_data.get('accountType', 'personal')
+        else:
+            account_number = 'Not found'
+            account_type = 'personal'
         
         return {
             "status": "success",
@@ -150,7 +155,7 @@ def create_test_account(primary_currency: str, country_code: str, initial_funds:
                 "primary_currency": primary_currency,
                 "country": country_code,
                 "initial_funds": initial_funds,
-                "account_type": response_data.get('accountType', 'personal'),
+                "account_type": account_type,
                 "funds_added": payload.get('fund', [])
             },
             "full_response": response_data

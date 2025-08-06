@@ -6,7 +6,8 @@ A multi-agent chatbot system built with Google Agentic Development Kit (ADK) for
 
 ### Prerequisites
 - Python 3.8+
-- Access to PayPal internal APIs
+- Google Agentic Development Kit (ADK)
+- Access to PayPal's internal artifactory for ML-Orch-SDK (only use version >= 0.4.5)
 
 ### Installation
 
@@ -33,9 +34,10 @@ A multi-agent chatbot system built with Google Agentic Development Kit (ADK) for
    .venv\Scripts\Activate.ps1
    ```
 
-4. **Install Google ADK**
+4. **Install dependencies**
    ```bash
-   pip install google-adk
+   pip install google-adk python-dotenv requests
+   pip install ml_orch_sdk -i https://artifactory.paypalcorp.com/artifactory/api/pypi/paypal-python-all/simple
    ```
 
 5. **Verify installation (optional)**

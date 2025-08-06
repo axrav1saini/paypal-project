@@ -1,8 +1,9 @@
 import logging
 import json
+from typing import Union
 from mlorchsdk import RaptorCallClient
 
-def get_all_account_limitations(account_number: str) -> dict:
+def get_all_account_limitations(account_number: str) -> Union[dict, list, str]:
     '''
     Calls PayPal API to fetch current limitations for an account using the secure RaptorCallClient.
     Returns the complete API response for the LLM to process and format as needed.
@@ -57,7 +58,7 @@ def get_all_account_limitations(account_number: str) -> dict:
             "error_details": error_details
         }
 
-def get_active_account_limitations(account_number: str) -> dict:
+def get_active_account_limitations(account_number: str) -> Union[dict, list, str]:
     '''
     Fetches only ACTIVE limitations for an account. Use this function when:
     - User wants to delete limitations (to show only active ones)
@@ -175,7 +176,7 @@ def generate_limitation_body(type_id: str, level: str = "") -> dict:
             "error_details": error_details
         }
     
-def add_account_limitation(account_number: str, type_id: str, level: str = "") -> dict:
+def add_account_limitation(account_number: str, type_id: str, level: str = "") -> Union[dict, list, str]:
     '''
     Adds a limitation to an account using type_id and optional level.
     This function generates the request body and sends the API request.
@@ -267,7 +268,7 @@ def add_account_limitation(account_number: str, type_id: str, level: str = "") -
             "error_details": error_details
         }
 
-def delete_account_limitation(account_number: str, limitation_id: str, memo: str = "") -> dict:
+def delete_account_limitation(account_number: str, limitation_id: str, memo: str = "") -> Union[dict, list, str]:
 
     '''
     THIS FEATURE WILL BE SUPPORTED WHEN MY PROPOSED CHANGES WILL BE IMPLEMENTED

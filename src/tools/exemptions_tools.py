@@ -2,10 +2,11 @@ import requests
 import logging
 import json
 from datetime import datetime, timedelta
+from typing import Union
 from mlorchsdk import RaptorCallClient
 from tools.delinquency_tools import fetch_active_delinquencies
   
-def fetch_exemptions_service(account_number: str) -> dict:
+def fetch_exemptions_service(account_number: str) -> Union[dict, list, str]:
     '''
     Calls PayPal API to fetch exemptions using the secure RaptorCallClient.
     '''
@@ -888,7 +889,7 @@ def get_exemption_by_id(exemption_id: str, account_number: str = "") -> dict:
         response_data = client.send_request()
         print(f"Get exemption details call successful. Response received.")
         
-        # Extract account number from response for validation
+        # Extract account number from response for validation (handle different response types)
         extracted_account_number = None
         if isinstance(response_data, dict):
             applied_to_entity = response_data.get("applied_to_entity", {})
